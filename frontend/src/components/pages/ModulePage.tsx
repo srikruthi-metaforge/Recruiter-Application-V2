@@ -40,6 +40,8 @@ interface ModulePageProps {
   onCandidatesChange?: (candidates: Candidate[]) => void
 }
 
+const EMPTY_CANDIDATES: Candidate[] = []
+
 export function ModulePage({
   pageKey,
   role,
@@ -61,29 +63,30 @@ export function ModulePage({
   onAddActivityLog,
   onNavigateToDashboard,
   onCandidatesChange,
-  initialCandidates = [],
+  initialCandidates = EMPTY_CANDIDATES,
 }: ModulePageProps) {
   const [candidatesList, setCandidatesList] = useState<Candidate[]>(initialCandidates)
   const prevCandidatesRef = React.useRef(initialCandidates)
+  const onCandidatesChangeRef = React.useRef(onCandidatesChange)
+  onCandidatesChangeRef.current = onCandidatesChange
 
   React.useEffect(() => {
-    setCandidatesList(initialCandidates)
-    prevCandidatesRef.current = initialCandidates
+    if (prevCandidatesRef.current !== initialCandidates) {
+      prevCandidatesRef.current = initialCandidates
+      setCandidatesList(initialCandidates)
+    }
   }, [initialCandidates])
 
   const updateCandidatesList: React.Dispatch<React.SetStateAction<Candidate[]>> = updater => {
     setCandidatesList(prev => {
       const next = typeof updater === 'function' ? updater(prev) : updater
+      if (next !== prev) {
+        prevCandidatesRef.current = next
+        queueMicrotask(() => onCandidatesChangeRef.current?.(next))
+      }
       return next
     })
   }
-
-  React.useEffect(() => {
-    if (prevCandidatesRef.current !== candidatesList) {
-      prevCandidatesRef.current = candidatesList
-      onCandidatesChange?.(candidatesList)
-    }
-  }, [candidatesList, onCandidatesChange])
 
   const [candidateViewMode, setCandidateViewMode] = useState<'add' | 'repository'>(() => {
     if (typeof window === 'undefined') return 'add'
