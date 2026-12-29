@@ -85,7 +85,10 @@ export class AuthService {
     const fromDb = Array.isArray(doc?.permissions) ? doc.permissions : [];
     // Always union with code defaults so portal create keeps working even if Mongo role rows are stale.
     const defaults: Record<string, string[]> = {
-      admin: ['req_view_all', 'req_create', 'req_edit', 'req_assign'],
+      admin: [
+        'req_view_all', 'req_create', 'req_edit', 'req_assign',
+        'vendor_manage', 'vendor_dispatch', 'vendor_review',
+      ],
       lead: ['req_view_all', 'req_create', 'req_edit', 'req_assign'],
       recruiter: ['req_create', 'req_edit', 'req_assign'],
       client: ['req_view_my'],

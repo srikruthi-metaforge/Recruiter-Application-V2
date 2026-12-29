@@ -12,6 +12,7 @@ const FALLBACK_PERMISSIONS: Record<string, string[]> = {
     'sub_create', 'sub_view_all', 'sub_reassign', 'sub_move_stage',
     'int_schedule', 'int_join_links', 'int_feedback', 'int_cancel',
     'rep_view_exec', 'rep_view_recruiter', 'user_manage',
+    'vendor_manage', 'vendor_dispatch', 'vendor_review',
   ],
   lead: [
     'req_view_all', 'req_create', 'req_assign', 'req_edit',

@@ -8,6 +8,11 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
     isUnassigned,
     mandatorySkills,
     generalSkills,
+    canVendorDispatch,
+    vendorBudgetInput,
+    setVendorBudgetInput,
+    savingVendorBudget,
+    handleSaveVendorBudget,
   } = vm
   return (
     <>
@@ -108,6 +113,29 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
                       : 'Not specified')}
                 </div>
               </div>
+
+              {canVendorDispatch && (
+                <div>
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">VENDOR BUDGET</div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <input
+                      type="text"
+                      placeholder="e.g. 150000"
+                      value={vendorBudgetInput}
+                      onChange={(e) => setVendorBudgetInput(e.target.value)}
+                      className="w-28 h-8 px-2.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#6B3BF6]"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingVendorBudget}
+                      onClick={handleSaveVendorBudget}
+                      className="h-8 px-3 rounded-lg border border-[#6B3BF6]/30 bg-purple-50 hover:bg-purple-100 text-[#6B3BF6] text-xs font-bold disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingVendorBudget ? '...' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">WORK MODE</div>

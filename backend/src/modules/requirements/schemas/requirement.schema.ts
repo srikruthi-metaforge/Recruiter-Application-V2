@@ -80,6 +80,13 @@ export class Requirement {
   @Prop({ type: String, default: null, trim: true })
   budgetText: string;
 
+  /** Separate budget shared with external vendors (never exposes client budgetRange/budgetText). */
+  @Prop({ type: String, default: null, trim: true })
+  vendorBudget: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  vendorBudgetCurrency: string | null;
+
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     ref: 'User',

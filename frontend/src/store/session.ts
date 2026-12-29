@@ -75,6 +75,21 @@ export function hasCapability(key: CapabilityKey, user?: SessionUser | null): bo
   }
 }
 
+export function hasPermission(perm: string, user?: SessionUser | null): boolean {
+  const current = user !== undefined ? user : getSessionUser()
+  if (!current) return false
+  const roleCode = String(current.role || '').toLowerCase()
+  if (roleCode === 'superadmin' || roleCode === 'devteam') return true
+  const perms = current.permissions
+  if (Array.isArray(perms)) {
+    return perms.includes('*') || perms.includes(perm)
+  }
+  if (perms && typeof perms === 'object') {
+    return Boolean(perms['*'] || perms[perm])
+  }
+  return false
+}
+
 /**
  * @deprecated Access tokens are HttpOnly cookies only — JS must not read them.
  * Kept as a no-op null getter so any leftover callers do not break.

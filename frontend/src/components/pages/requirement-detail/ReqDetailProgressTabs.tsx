@@ -10,6 +10,7 @@ export function ReqDetailProgressTabs({ vm }: { vm: RequirementDetailVm }) {
     availableTabs,
     isUnassigned,
     reqSubmissions,
+    vendorSummary,
   } = vm
   // Steps 3-5 reflect the stages this requirement's submissions have actually reached.
   const stages = reqSubmissions.map(sub => String(sub.raw?.stage || '').toLowerCase())
@@ -53,21 +54,29 @@ export function ReqDetailProgressTabs({ vm }: { vm: RequirementDetailVm }) {
         </div>
       </div>
 
-      {/* 6. TAB NAVIGATION BAR (Activity tab visible strictly to Super Admin & Admin) */}
-      <div className="bg-slate-50/80 border border-gray-200/80 rounded-xl p-1.5 flex items-center gap-1">
-        {availableTabs.map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-              activeTab === tab
-                ? 'bg-white text-gray-900 shadow-xs border border-gray-200/60'
-                : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100/60'
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
+      {/* 6. TAB NAVIGATION BAR (Activity tab visible strictly to Super Admin & Admin; Vendor tabs gated by vendor permissions) */}
+      <div className="bg-slate-50/80 border border-gray-200/80 rounded-xl p-1.5 flex flex-wrap items-center gap-1">
+        {availableTabs.map(tab => {
+          const label =
+            tab === 'Sent to vendors'
+              ? `Sent to vendors (${vendorSummary?.counts?.sent ?? 0})`
+              : tab === 'Vendor Replies'
+                ? `Vendor Replies (${vendorSummary?.counts?.replies ?? 0})`
+                : tab
+          return (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                activeTab === tab
+                  ? 'bg-white text-gray-900 shadow-xs border border-gray-200/60'
+                  : 'text-gray-500 hover:text-gray-800 hover:bg-gray-100/60'
+              }`}
+            >
+              {label}
+            </button>
+          )
+        })}
       </div>
 
     </>
