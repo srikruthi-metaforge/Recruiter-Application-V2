@@ -13,6 +13,7 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
     setVendorBudgetInput,
     savingVendorBudget,
     handleSaveVendorBudget,
+    vendorBudgetModified,
   } = vm
   return (
     <>
@@ -123,7 +124,11 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
                       placeholder="e.g. 150000"
                       value={vendorBudgetInput}
                       onChange={(e) => setVendorBudgetInput(e.target.value)}
-                      className="w-28 h-8 px-2.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:border-[#6B3BF6]"
+                      className={`w-28 h-8 px-2.5 rounded-lg border text-xs font-bold text-gray-900 focus:outline-none ${
+                        vendorBudgetModified
+                          ? 'border-emerald-300 bg-emerald-50/40 focus:border-emerald-500'
+                          : 'border-amber-300 bg-amber-50/50 focus:border-[#6B3BF6]'
+                      }`}
                     />
                     <button
                       type="button"
@@ -133,6 +138,11 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
                     >
                       {savingVendorBudget ? '...' : 'Save'}
                     </button>
+                  </div>
+                  <div className={`text-[10px] font-semibold mt-1 ${vendorBudgetModified ? 'text-emerald-700' : 'text-amber-700'}`}>
+                    {vendorBudgetModified
+                      ? 'Ready to share to vendors'
+                      : 'Modify & save a different budget to unlock Share'}
                   </div>
                 </div>
               )}

@@ -161,7 +161,7 @@ export function useUserFormActions(s: UserManagementState) {
       return
     }
     if (role.isSystem) {
-      showToast('Core roles (Super Admin, Admin, Team Lead, Recruiter, Client) cannot be deleted.')
+      showToast('Core roles (Super Admin, Admin, Team Lead, Recruiter Manager, Recruiter) cannot be deleted.')
       return
     }
     const roleCode = role.code || role.id

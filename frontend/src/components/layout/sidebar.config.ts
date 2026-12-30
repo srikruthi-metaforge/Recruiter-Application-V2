@@ -63,6 +63,12 @@ export const ROLE_DASHBOARD_INFO: Record<
     icon: Users,
     accentGradient: 'from-cyan-600 to-blue-600',
   },
+  recruiter_manager: {
+    dashboardName: 'Recruiter Manager Dashboard',
+    roleLabel: 'Recruiter Manager',
+    icon: Users,
+    accentGradient: 'from-teal-600 to-emerald-600',
+  },
   recruiter: {
     dashboardName: 'Recruiter Dashboard',
     roleLabel: 'Recruiter',
@@ -103,6 +109,7 @@ export const ICONS: Record<string, React.ElementType> = {
   Teams: Users,
   Calendar: Calendar,
   'Email Center': Mail,
+  'Sent Mails': Mail,
   'Activity Logs': Activity,
   'My Team': Users,
   Performance: TrendingUp,

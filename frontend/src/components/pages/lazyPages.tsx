@@ -65,3 +65,7 @@ export const RequirementDetailOverview = dynamic(
   () => import('./RequirementDetailOverview').then(m => m.RequirementDetailOverview),
   { loading },
 )
+export const SentMailsPage = dynamic(
+  () => import('./sent-mails/SentMailsPage').then(m => m.SentMailsPage),
+  { loading },
+)

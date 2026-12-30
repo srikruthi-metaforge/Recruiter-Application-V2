@@ -1,4 +1,4 @@
-export type Role = 'superadmin' | 'admin' | 'lead' | 'recruiter' | 'devteam' | 'client'
+export type Role = 'superadmin' | 'admin' | 'lead' | 'recruiter_manager' | 'recruiter' | 'devteam' | 'client'
 
 export type AuthScreen =
   | 'landing'

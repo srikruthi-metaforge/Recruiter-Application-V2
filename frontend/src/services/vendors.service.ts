@@ -28,6 +28,8 @@ export interface VendorSummary {
   reqCode: string
   vendorBudget: string
   vendorBudgetCurrency: string
+  vendorBudgetModified?: boolean
+  vendorBudgetReason?: string | null
   dispatches: Array<{
     id: number
     comm_log_id: number
@@ -74,6 +76,50 @@ export interface VendorSummary {
   }
 }
 
+export interface SentMailRecord {
+  comm_log_id: number
+  dispatch_id: number | null
+  requirement_id: string | null
+  req_code: string
+  job_title: string
+  vendor_id: number | null
+  company_name: string
+  vendor_location: string
+  from_email: string
+  sent_by: string
+  to_emails: string[]
+  cc_emails: string[]
+  bcc_emails: string[]
+  subject: string
+  body_html: string
+  vendor_budget_snapshot: string
+  jd_snapshot: Record<string, any> | null
+  status: string
+  error_reason?: string | null
+  conversation_id?: string | null
+  subject_tag?: string | null
+  replies_count: number
+  sent_at?: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface SentMailsResponse {
+  items: SentMailRecord[]
+  total: number
+  page: number
+  limit: number
+  counts: {
+    total: number
+    sent: number
+    failed: number
+    pending: number
+  }
+  senders: string[]
+  vendors: Array<{ id: number; company_name: string }>
+  isSuperAdmin: boolean
+}
+
 export const vendorsService = {
   list: () => api.get<VendorRecord[]>('/vendors'),
   create: (body: Omit<VendorRecord, 'id' | 'is_active'> & { is_active?: boolean }) =>
@@ -81,7 +127,13 @@ export const vendorsService = {
   update: (id: number, body: Partial<VendorRecord>) =>
     api.put<VendorRecord>(`/vendors/${id}`, body),
   saveBudget: (reqKey: string, vendorBudget: string, currency?: string) =>
-    api.put<{ ok: boolean; vendorBudget: string; vendorBudgetCurrency: string }>(
+    api.put<{
+      ok: boolean
+      vendorBudget: string
+      vendorBudgetCurrency: string
+      vendorBudgetModified?: boolean
+      vendorBudgetReason?: string | null
+    }>(
       `/vendors/requirements/${encodeURIComponent(reqKey)}/budget`,
       { vendorBudget, currency },
     ),
@@ -102,6 +154,28 @@ export const vendorsService = {
       `/vendors/dispatches/${commLogId}/retry`,
       {},
     ),
+  listDispatches: (params: {
+    search?: string
+    status?: string
+    vendorId?: string | number
+    fromEmail?: string
+    dateFrom?: string
+    dateTo?: string
+    page?: number
+    limit?: number
+  }) => {
+    const qs = new URLSearchParams()
+    if (params.search?.trim()) qs.set('search', params.search.trim())
+    if (params.status && params.status !== 'ALL') qs.set('status', params.status)
+    if (params.vendorId) qs.set('vendorId', String(params.vendorId))
+    if (params.fromEmail) qs.set('fromEmail', params.fromEmail)
+    if (params.dateFrom) qs.set('dateFrom', params.dateFrom)
+    if (params.dateTo) qs.set('dateTo', params.dateTo)
+    if (params.page) qs.set('page', String(params.page))
+    if (params.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return api.get<SentMailsResponse>(`/vendors/dispatches${query ? `?${query}` : ''}`)
+  },
   syncReplies: () => api.post<Record<string, any>>('/vendors/replies/sync', {}),
   listCandidates: (reqKey: string) =>
     api.get<{ candidates: any[]; unparsed_resumes: any[] }>(

@@ -9,7 +9,7 @@ export interface UserAccountData {
   email: string
   phone: string
   employeeId: string
-  role: 'Super Admin' | 'Admin' | 'Team Lead' | 'Recruiter' | 'Client Reviewer' | 'Dev Team'
+  role: 'Super Admin' | 'Admin' | 'Team Lead' | 'Recruiter Manager' | 'Recruiter' | 'Dev Team'
   roleCode: string
   team: string
   supervisor: string

@@ -192,7 +192,7 @@ export class CandidatesController {
 
   /** POST /api/v1/candidates */
   @Post()
-  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'devteam')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager', 'devteam')
   @RequirePermission('cand_add')
   async create(@Body() dto: CreateCandidateDto, @Req() req: any) {
     return this.candidatesService.create(dto, req.user);

@@ -18,6 +18,8 @@ export function ReqDetailTop({ vm }: { vm: RequirementDetailVm }) {
     canWork,
     isAssignedToMe,
     canVendorDispatch,
+    vendorBudgetModified,
+    vendorBudgetReason,
     setIsShareVendorModalOpen,
     showToast,
   } = vm
@@ -142,9 +144,24 @@ export function ReqDetailTop({ vm }: { vm: RequirementDetailVm }) {
           {canVendorDispatch && (
             <button
               type="button"
-              onClick={() => setIsShareVendorModalOpen(true)}
-              title="Share this requirement with partner vendors"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs bg-teal-700 hover:bg-teal-800 text-white cursor-pointer"
+              disabled={!vendorBudgetModified}
+              onClick={() => {
+                if (!vendorBudgetModified) {
+                  showToast(vendorBudgetReason)
+                  return
+                }
+                setIsShareVendorModalOpen(true)
+              }}
+              title={
+                vendorBudgetModified
+                  ? 'Share this requirement with partner vendors'
+                  : vendorBudgetReason
+              }
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs ${
+                vendorBudgetModified
+                  ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              }`}
             >
               <Send className="w-3.5 h-3.5" />
               <span>Share to Vendor</span>

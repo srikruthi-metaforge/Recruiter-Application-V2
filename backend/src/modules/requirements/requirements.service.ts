@@ -1595,12 +1595,39 @@ export class RequirementsService {
       ...asStringList(payload.mandatory_skills),
       ...asStringList(payload.mandatorySkills),
     ]);
+    const goodToHaveSkills = uniqueStrings([
+      ...asStringList(payload.good_to_have_skills),
+      ...asStringList(payload.goodToHaveSkills),
+      ...asStringList(payload.preferred_skills),
+      ...asStringList(payload.nice_to_have_skills),
+      ...asStringList(payload.secondary_skills),
+    ]);
+    const softSkills = uniqueStrings([
+      ...asStringList(payload.soft_skills),
+      ...asStringList(payload.softSkills),
+    ]);
+    const preferredCertifications = uniqueStrings([
+      ...asStringList(payload.preferred_certifications),
+      ...asStringList(payload.preferredCertifications),
+      ...asStringList(payload.certifications),
+    ]);
+    const requiredSkillsBullets = uniqueStrings([
+      ...asStringList(payload.required_skills_bullets),
+      ...asStringList(payload.requiredSkillsBullets),
+    ]);
     const skills = uniqueStrings([
       ...mandatorySkills,
       ...asStringList(payload.skills),
       ...asStringList(payload.skillsRequired),
-      ...asStringList(payload.soft_skills),
+      ...goodToHaveSkills,
+      ...softSkills,
+      ...preferredCertifications,
     ]);
+    const qualification = firstText(payload.qualification, payload.educational_qualification, payload.education) || null;
+    const domain = firstText(payload.domain, payload.domain_specific) || null;
+    const customerRound = firstText(payload.customer_round, payload.customerRound) || null;
+    const relevantExperience = firstText(payload.relevant_experience, payload.relevantExperience) || null;
+    const commentsForSuppliers = firstText(payload.comments_for_suppliers, payload.commentsForSuppliers) || null;
     const experience = parseExperience(firstText(
       payload.overall_experience,
       payload.experience,
@@ -1759,6 +1786,15 @@ export class RequirementsService {
         budgetText: budgetText || undefined,
         skillsRequired: skills,
         mandatorySkills,
+        goodToHaveSkills,
+        softSkills,
+        preferredCertifications,
+        requiredSkillsBullets,
+        qualification,
+        domain,
+        customerRound,
+        relevantExperience,
+        commentsForSuppliers,
         experienceRange: experience,
         experienceLevel: experienceLevel || undefined,
         location: location || workMode || 'Hybrid',

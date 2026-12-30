@@ -63,10 +63,10 @@ export class VendorsService {
 
     let doc: any = null;
     if (Types.ObjectId.isValid(key) && String(new Types.ObjectId(key)) === key) {
-      doc = await this.reqModel.findOne({ ...baseFilter, _id: new Types.ObjectId(key) }).lean().exec();
+      doc = await this.reqModel.findOne({ ...baseFilter, _id: new Types.ObjectId(key) }).select('+sourceEmailBody').lean().exec();
     }
     if (!doc) {
-      doc = await this.reqModel.findOne({ ...baseFilter, reqCode: key }).lean().exec();
+      doc = await this.reqModel.findOne({ ...baseFilter, reqCode: key }).select('+sourceEmailBody').lean().exec();
     }
     if (!doc) {
       throw new NotFoundException(`Requirement '${key}' not found`);
@@ -95,12 +95,13 @@ export class VendorsService {
       job_title: String(doc.title || 'Requirement'),
       skills: Array.isArray(doc.skillsRequired) ? doc.skillsRequired : [],
       mandatory_skills: Array.isArray(doc.mandatorySkills) ? doc.mandatorySkills : [],
-      good_to_have_skills: [],
-      soft_skills: [],
-      job_description: String(doc.description || ''),
+      good_to_have_skills: Array.isArray(doc.goodToHaveSkills) ? doc.goodToHaveSkills : [],
+      soft_skills: Array.isArray(doc.softSkills) ? doc.softSkills : [],
+      preferred_certifications: Array.isArray(doc.preferredCertifications) ? doc.preferredCertifications : [],
+      job_description: String(doc.description || doc.sourceEmailBody || ''),
       experience: overallExp,
       overall_experience: overallExp,
-      relevant_experience: String(doc.experienceLevel || ''),
+      relevant_experience: String(doc.relevantExperience || doc.experienceLevel || ''),
       location: String(doc.location || ''),
       work_mode: String(doc.workMode || ''),
       employment_type: String(doc.employmentType || ''),
@@ -119,7 +120,15 @@ export class VendorsService {
         client_name: String(doc.clientName || ''),
         client_jd_id: String(doc.sourceClientJdId || ''),
         job_description: String(doc.description || ''),
-        relevant_experience: String(doc.experienceLevel || ''),
+        bodyText: String(doc.sourceEmailBody || doc.description || ''),
+        relevant_experience: String(doc.relevantExperience || doc.experienceLevel || ''),
+        qualification: String(doc.qualification || ''),
+        domain: String(doc.domain || ''),
+        customer_round: String(doc.customerRound || ''),
+        comments_for_suppliers: String(doc.commentsForSuppliers || ''),
+        good_to_have_skills: Array.isArray(doc.goodToHaveSkills) ? doc.goodToHaveSkills : [],
+        preferred_certifications: Array.isArray(doc.preferredCertifications) ? doc.preferredCertifications : [],
+        required_skills_bullets: Array.isArray(doc.requiredSkillsBullets) ? doc.requiredSkillsBullets : [],
       },
     };
   }
@@ -127,6 +136,7 @@ export class VendorsService {
   private mapRoleForVendorApi(role: string): string {
     const r = String(role || '').trim().toLowerCase();
     if (r === 'devteam') return 'superadmin';
+    if (r === 'recruiter_manager') return 'vendor_manager';
     return r;
   }
 
@@ -230,12 +240,64 @@ export class VendorsService {
     return this.stripId(updated);
   }
 
+  private extractBudgetNumbers(raw: unknown): number[] {
+    const text = String(raw ?? '').replace(/,/g, '').trim();
+    if (!text) return [];
+    const matches = text.match(/\d+(?:\.\d+)?/g) || [];
+    return matches.map(Number).filter((n) => Number.isFinite(n) && n >= 1000);
+  }
+
+  private checkVendorBudgetStatus(doc: any, candidateBudget?: string): { modified: boolean; reason: string | null } {
+    const vb = String(candidateBudget !== undefined ? candidateBudget : doc?.vendorBudget || '').trim();
+    if (!vb) {
+      return {
+        modified: false,
+        reason: 'Modify and save the vendor budget first before forwarding to vendors.',
+      };
+    }
+    const clientTexts = [
+      doc?.budgetText,
+      doc?.budget,
+      doc?.budgetRange?.min > 0 ? String(doc.budgetRange.min) : '',
+      doc?.budgetRange?.max > 0 ? String(doc.budgetRange.max) : '',
+    ]
+      .map((x) => String(x ?? '').trim())
+      .filter(Boolean);
+
+    const vbLow = vb.toLowerCase();
+    const vbNums = this.extractBudgetNumbers(vb);
+    for (const ct of clientTexts) {
+      if (vbLow === ct.toLowerCase()) {
+        return {
+          modified: false,
+          reason: 'Vendor budget must be different from the original client budget before forwarding.',
+        };
+      }
+      const cNums = this.extractBudgetNumbers(ct);
+      if (vbNums.length > 0 && cNums.some((cn) => vbNums.includes(cn))) {
+        return {
+          modified: false,
+          reason: 'Vendor budget must be different from the original client budget before forwarding.',
+        };
+      }
+    }
+    return { modified: true, reason: null };
+  }
+
+  private assertVendorBudgetModified(doc: any, candidateBudget?: string): void {
+    const status = this.checkVendorBudgetStatus(doc, candidateBudget);
+    if (!status.modified) {
+      throw new BadRequestException(status.reason || 'Modify and save the vendor budget first.');
+    }
+  }
+
   async saveVendorBudget(reqKey: string, vendorBudget: string, currency: string | undefined, user: any) {
     const doc = await this.findRequirement(reqKey, user);
     const cleanBudget = String(vendorBudget ?? '').trim();
     if (!cleanBudget) {
       throw new BadRequestException('Vendor budget value is required.');
     }
+    this.assertVendorBudgetModified(doc, cleanBudget);
     const cleanCurrency = String(currency || doc?.budgetRange?.currency || 'INR').trim().toUpperCase();
     await this.reqModel
       .updateOne(
@@ -249,14 +311,17 @@ export class VendorsService {
       reqCode: doc.reqCode,
       vendorBudget: cleanBudget,
       vendorBudgetCurrency: cleanCurrency,
+      vendorBudgetModified: true,
+      vendorBudgetReason: null,
     };
   }
 
   async getRequirementVendorSummary(reqKey: string, user: any) {
+    const { email: userEmail, isSuperAdmin } = this.assertSentMailsRole(user);
     const doc = await this.findRequirement(reqKey, user);
     const jobId = String(doc.reqCode || doc._id);
 
-    const [vendors, dispatches, replies] = await Promise.all([
+    const [vendors, rawDispatches, rawReplies] = await Promise.all([
       this.col('vendors').find({}).toArray(),
       this.col('vendor_dispatches').find({ requirement_id: jobId }).sort({ id: -1 }).toArray(),
       this.col('vendor_replies').find({ requirement_id: jobId }).sort({ id: -1 }).toArray(),
@@ -265,12 +330,36 @@ export class VendorsService {
     const vendorMap = new Map<number, any>();
     for (const v of vendors) vendorMap.set(Number(v.id), v);
 
-    const commIds = dispatches.map((d) => d.comm_log_id).filter((id) => id != null);
+    const commIds = rawDispatches.map((d) => d.comm_log_id).filter((id) => id != null);
     const commLogs = commIds.length
       ? await this.col('communication_logs').find({ id: { $in: commIds } }).toArray()
       : [];
     const commMap = new Map<number, any>();
     for (const c of commLogs) commMap.set(Number(c.id), c);
+
+    // Super Admin sees ALL; Recruiter Manager sees ONLY their own dispatches and replies to them.
+    const dispatches = isSuperAdmin
+      ? rawDispatches
+      : rawDispatches.filter((d) => {
+          const c = commMap.get(Number(d.comm_log_id));
+          const fromE = String(c?.from_email || d.sent_by || '').trim().toLowerCase();
+          const byE = String(d.sent_by || c?.sent_by || '').trim().toLowerCase();
+          return Boolean(userEmail) && (fromE === userEmail || byE === userEmail);
+        });
+
+    const allowedDispatchIds = new Set(dispatches.map((d) => Number(d.id)));
+    const allowedConvIds = new Set(
+      dispatches
+        .map((d) => String(d.conversation_id || commMap.get(Number(d.comm_log_id))?.conversation_id || '').trim())
+        .filter(Boolean),
+    );
+    const replies = isSuperAdmin
+      ? rawReplies
+      : rawReplies.filter((r) => {
+          if (r.dispatch_id != null && allowedDispatchIds.has(Number(r.dispatch_id))) return true;
+          if (r.conversation_id && allowedConvIds.has(String(r.conversation_id).trim())) return true;
+          return false;
+        });
 
     const replyIds = replies.map((r) => r.id).filter((id) => id != null);
     const resumeFiles = replyIds.length
@@ -314,11 +403,15 @@ export class VendorsService {
       };
     });
 
+    const budgetStatus = this.checkVendorBudgetStatus(doc);
+
     return {
       requirementId: String(doc._id),
       reqCode: jobId,
       vendorBudget: doc.vendorBudget || '',
       vendorBudgetCurrency: doc.vendorBudgetCurrency || doc?.budgetRange?.currency || 'INR',
+      vendorBudgetModified: budgetStatus.modified,
+      vendorBudgetReason: budgetStatus.reason,
       dispatches: enrichedDispatches,
       replies: enrichedReplies,
       counts: {
@@ -334,6 +427,7 @@ export class VendorsService {
     user: any,
   ) {
     const doc = await this.findRequirement(reqKey, user);
+    this.assertVendorBudgetModified(doc);
     const vendorIds = (body?.vendorIds || []).map((id) => Number(id)).filter((id) => !Number.isNaN(id));
     if (!vendorIds.length) throw new BadRequestException('Select at least one active vendor.');
     const vendors = (
@@ -358,6 +452,7 @@ export class VendorsService {
     user: any,
   ) {
     const doc = await this.findRequirement(reqKey, user);
+    this.assertVendorBudgetModified(doc);
     const vendorIds = (body?.vendorIds || []).map((id) => Number(id)).filter((id) => !Number.isNaN(id));
     if (!vendorIds.length) throw new BadRequestException('Select at least one active vendor.');
     const vendors = (
@@ -376,7 +471,250 @@ export class VendorsService {
     });
   }
 
+  private escapeRegex(raw: string): string {
+    return raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private assertSentMailsRole(user: any): { role: string; email: string; isSuperAdmin: boolean } {
+    const role = String(user?.role || '').trim().toLowerCase();
+    const email = String(user?.email || '').trim().toLowerCase();
+    if (role !== 'superadmin' && role !== 'recruiter_manager') {
+      throw new ForbiddenException('Sent Mails is restricted to Super Admin and Recruiter Manager.');
+    }
+    return { role, email, isSuperAdmin: role === 'superadmin' };
+  }
+
+  async listSentMails(
+    query: {
+      search?: string;
+      status?: string;
+      vendorId?: string;
+      fromEmail?: string;
+      dateFrom?: string;
+      dateTo?: string;
+      page?: string;
+      limit?: string;
+    },
+    user: any,
+  ) {
+    const { email: userEmail, isSuperAdmin } = this.assertSentMailsRole(user);
+
+    const page = Math.max(1, Number(query?.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query?.limit) || 25));
+
+    // Base scope filter: superadmin sees ALL; recruiter_manager sees ONLY own mails (server-enforced).
+    const scopeFilter: Record<string, any> = {};
+    if (!isSuperAdmin) {
+      if (!userEmail) {
+        return {
+          items: [],
+          total: 0,
+          page,
+          limit,
+          counts: { total: 0, sent: 0, failed: 0, pending: 0 },
+          senders: [],
+          vendors: [],
+          isSuperAdmin: false,
+        };
+      }
+      const rx = new RegExp(`^${this.escapeRegex(userEmail)}$`, 'i');
+      scopeFilter.$or = [{ from_email: rx }, { sent_by: rx }];
+    }
+
+    // Fetch all scoped communication_logs (counts + filter metadata) then apply optional filters.
+    const allScopedLogs = await this.col('communication_logs')
+      .find(scopeFilter)
+      .sort({ id: -1 })
+      .toArray();
+
+    const commIds = allScopedLogs.map((l) => l.id).filter((id) => id != null);
+    const [allVendors, dispatches, allReplies] = await Promise.all([
+      this.col('vendors').find({}).sort({ company_name: 1 }).toArray(),
+      commIds.length
+        ? this.col('vendor_dispatches').find({ comm_log_id: { $in: commIds } }).toArray()
+        : Promise.resolve([]),
+      this.col('vendor_replies').find({}).toArray(),
+    ]);
+
+    const vendorMap = new Map<number, any>();
+    for (const v of allVendors) vendorMap.set(Number(v.id), v);
+
+    const dispatchByComm = new Map<number, any>();
+    for (const d of dispatches) dispatchByComm.set(Number(d.comm_log_id), d);
+
+    // Fetch matching requirement titles for linking back to Requirement Detail
+    const reqCodes = Array.from(
+      new Set(
+        allScopedLogs
+          .map((l) => String(l.requirement_id || dispatchByComm.get(Number(l.id))?.requirement_id || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    const reqFilter: Record<string, any> = { reqCode: { $in: reqCodes } };
+    if (user?.orgId && Types.ObjectId.isValid(String(user.orgId))) {
+      reqFilter.orgId = new Types.ObjectId(String(user.orgId));
+    }
+    const reqDocs = reqCodes.length
+      ? await this.reqModel.find(reqFilter).select({ _id: 1, reqCode: 1, title: 1, vendorBudget: 1, vendorBudgetCurrency: 1 }).lean().exec()
+      : [];
+    const reqByCode = new Map<string, any>();
+    for (const r of reqDocs) reqByCode.set(String((r as any).reqCode), r);
+
+    // Count replies per conversation_id and per (requirement_id|vendor_id)
+    const replyByConv = new Map<string, number>();
+    const replyByReqVendor = new Map<string, number>();
+    for (const rep of allReplies) {
+      if (rep.conversation_id) {
+        const ck = String(rep.conversation_id);
+        replyByConv.set(ck, (replyByConv.get(ck) || 0) + 1);
+      }
+      if (rep.requirement_id && rep.vendor_id != null) {
+        const rvk = `${String(rep.requirement_id)}|${Number(rep.vendor_id)}`;
+        replyByReqVendor.set(rvk, (replyByReqVendor.get(rvk) || 0) + 1);
+      }
+    }
+
+    const parseEmails = (raw: unknown): string[] => {
+      if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean);
+      try {
+        const parsed = JSON.parse(String(raw || '[]'));
+        return Array.isArray(parsed) ? parsed.map((x) => String(x).trim()).filter(Boolean) : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const parseJsonObj = (raw: unknown): Record<string, any> | null => {
+      if (!raw) return null;
+      if (typeof raw === 'object') return raw as Record<string, any>;
+      try {
+        const parsed = JSON.parse(String(raw));
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const enriched = allScopedLogs.map((c) => {
+      const disp = dispatchByComm.get(Number(c.id));
+      const vid = Number(c.vendor_id ?? disp?.vendor_id);
+      const vendor = Number.isFinite(vid) ? vendorMap.get(vid) : undefined;
+      const reqCode = String(c.requirement_id || disp?.requirement_id || '').trim();
+      const reqDoc = reqByCode.get(reqCode);
+      const convId = String(c.conversation_id || disp?.conversation_id || '').trim();
+      const repliesCount =
+        (convId && replyByConv.get(convId)) ||
+        (reqCode && Number.isFinite(vid) ? replyByReqVendor.get(`${reqCode}|${vid}`) || 0 : 0);
+
+      const status = String(c.status || (c.sent_at ? 'SENT' : 'PENDING')).toUpperCase();
+      return {
+        comm_log_id: Number(c.id),
+        dispatch_id: disp ? Number(disp.id) : null,
+        requirement_id: reqDoc ? String(reqDoc._id) : null,
+        req_code: reqCode,
+        job_title: reqDoc?.title || parseJsonObj(disp?.jd_snapshot_json)?.job_title || '',
+        vendor_id: Number.isFinite(vid) ? vid : null,
+        company_name: vendor?.company_name || 'Vendor',
+        vendor_location: vendor?.location || '',
+        from_email: String(c.from_email || disp?.sent_by || ''),
+        sent_by: String(c.sent_by || disp?.sent_by || c.from_email || ''),
+        to_emails: parseEmails(c.to_emails_json),
+        cc_emails: parseEmails(c.cc_emails_json),
+        bcc_emails: parseEmails(c.bcc_emails_json),
+        subject: String(c.subject || ''),
+        body_html: String(c.body_html || ''),
+        vendor_budget_snapshot: String(disp?.vendor_budget_snapshot || ''),
+        jd_snapshot: parseJsonObj(disp?.jd_snapshot_json),
+        status,
+        error_reason: c.error_reason || null,
+        conversation_id: convId || null,
+        subject_tag: disp?.subject_tag || null,
+        replies_count: repliesCount,
+        sent_at: c.sent_at || disp?.sent_at || null,
+        created_at: c.created_at || disp?.created_at || null,
+        updated_at: c.updated_at || null,
+      };
+    });
+
+    // Summary counts over the user's entire scope
+    const counts = { total: enriched.length, sent: 0, failed: 0, pending: 0 };
+    const senderSet = new Set<string>();
+    const vendorIdSet = new Set<number>();
+    for (const item of enriched) {
+      if (item.status === 'SENT') counts.sent += 1;
+      else if (item.status === 'FAILED') counts.failed += 1;
+      else counts.pending += 1;
+      if (item.from_email) senderSet.add(item.from_email.toLowerCase());
+      if (item.vendor_id != null) vendorIdSet.add(item.vendor_id);
+    }
+
+    // Apply optional query filters (after scoping)
+    const statusFilter = String(query?.status || '').trim().toUpperCase();
+    const vendorIdFilter = query?.vendorId && !Number.isNaN(Number(query.vendorId)) ? Number(query.vendorId) : null;
+    const fromEmailFilter = isSuperAdmin ? String(query?.fromEmail || '').trim().toLowerCase() : '';
+    const searchLow = String(query?.search || '').trim().toLowerCase();
+    const dateFromMs = query?.dateFrom ? Date.parse(`${query.dateFrom}T00:00:00Z`) : NaN;
+    const dateToMs = query?.dateTo ? Date.parse(`${query.dateTo}T23:59:59.999Z`) : NaN;
+
+    const filtered = enriched.filter((item) => {
+      if (statusFilter && statusFilter !== 'ALL' && item.status !== statusFilter) return false;
+      if (vendorIdFilter != null && item.vendor_id !== vendorIdFilter) return false;
+      if (fromEmailFilter && item.from_email.toLowerCase() !== fromEmailFilter && item.sent_by.toLowerCase() !== fromEmailFilter) {
+        return false;
+      }
+      if (!Number.isNaN(dateFromMs) || !Number.isNaN(dateToMs)) {
+        const ts = Date.parse(String(item.sent_at || item.created_at || ''));
+        if (Number.isNaN(ts)) return false;
+        if (!Number.isNaN(dateFromMs) && ts < dateFromMs) return false;
+        if (!Number.isNaN(dateToMs) && ts > dateToMs) return false;
+      }
+      if (searchLow) {
+        const hay = [
+          item.req_code,
+          item.job_title,
+          item.company_name,
+          item.from_email,
+          item.subject,
+          ...item.to_emails,
+          ...item.cc_emails,
+          ...item.bcc_emails,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(searchLow)) return false;
+      }
+      return true;
+    });
+
+    const start = (page - 1) * limit;
+    const items = filtered.slice(start, start + limit);
+
+    return {
+      items,
+      total: filtered.length,
+      page,
+      limit,
+      counts,
+      senders: isSuperAdmin ? Array.from(senderSet).sort() : [userEmail].filter(Boolean),
+      vendors: allVendors
+        .filter((v) => vendorIdSet.has(Number(v.id)))
+        .map((v) => ({ id: Number(v.id), company_name: String(v.company_name || 'Vendor') })),
+      isSuperAdmin,
+    };
+  }
+
   async retryDispatch(commLogId: number, user: any) {
+    const role = String(user?.role || '').trim().toLowerCase();
+    const userEmail = String(user?.email || '').trim().toLowerCase();
+    if (role !== 'superadmin') {
+      const log = await this.col('communication_logs').findOne({ id: Number(commLogId) });
+      if (!log) throw new NotFoundException('Sent mail record not found.');
+      const ownerFrom = String(log.from_email || '').trim().toLowerCase();
+      const ownerBy = String(log.sent_by || '').trim().toLowerCase();
+      if (userEmail !== ownerFrom && userEmail !== ownerBy) {
+        throw new ForbiddenException('You can only retry mails that you sent.');
+      }
+    }
     return this.callVendorApi('/dispatch/retry', {
       method: 'POST',
       body: {

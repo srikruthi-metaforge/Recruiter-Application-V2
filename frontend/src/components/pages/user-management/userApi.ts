@@ -5,8 +5,8 @@ const ROLE_LABEL: Record<string, UserAccountData['role']> = {
   superadmin: 'Super Admin',
   admin: 'Admin',
   lead: 'Team Lead',
+  recruiter_manager: 'Recruiter Manager',
   recruiter: 'Recruiter',
-  client: 'Client Reviewer',
   devteam: 'Dev Team',
 }
 
@@ -14,8 +14,8 @@ const ROLE_CODE: Record<string, string> = {
   'Super Admin': 'superadmin',
   Admin: 'admin',
   'Team Lead': 'lead',
+  'Recruiter Manager': 'recruiter_manager',
   Recruiter: 'recruiter',
-  'Client Reviewer': 'client',
   'Dev Team': 'devteam',
 }
 
@@ -121,13 +121,13 @@ export function mapApiClients(payload: any): { id: string; name: string }[] {
     .sort((a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name))
 }
 
-/** Core roles that cannot be deleted (Super Admin, Admin, Lead, Recruiter, Client). */
+/** Core roles that cannot be deleted (Super Admin, Admin, Lead, Recruiter Manager, Recruiter). */
 const PROTECTED_ROLE_CODES = new Set([
   'superadmin',
   'admin',
   'lead',
+  'recruiter_manager',
   'recruiter',
-  'client',
 ])
 
 export function mapApiRoles(payload: any): EnterpriseRoleData[] {

@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UseGuards,
@@ -79,6 +80,24 @@ export class VendorsController {
     @Req() req: any,
   ) {
     return this.vendorsService.sendDispatch(reqKey, body, req.user);
+  }
+
+  @Get('dispatches')
+  async listDispatches(
+    @Query('search') search: string | undefined,
+    @Query('status') status: string | undefined,
+    @Query('vendorId') vendorId: string | undefined,
+    @Query('fromEmail') fromEmail: string | undefined,
+    @Query('dateFrom') dateFrom: string | undefined,
+    @Query('dateTo') dateTo: string | undefined,
+    @Query('page') page: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Req() req: any,
+  ) {
+    return this.vendorsService.listSentMails(
+      { search, status, vendorId, fromEmail, dateFrom, dateTo, page, limit },
+      req.user,
+    );
   }
 
   @Post('dispatches/:commLogId/retry')

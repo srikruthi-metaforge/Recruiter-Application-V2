@@ -67,9 +67,10 @@ export function useRequirementDetailOverviewState(props: RequirementDetailOvervi
   const normalizedRole = (role || '').toLowerCase()
   const isRecruiter = normalizedRole === 'recruiter'
   const isSuperAdminOrAdmin = normalizedRole === 'superadmin' || normalizedRole === 'admin' || normalizedRole === 'devteam'
-  const canVendorManage = hasPermission('vendor_manage')
-  const canVendorDispatch = hasPermission('vendor_dispatch')
-  const canVendorReview = hasPermission('vendor_review')
+  const isVendorAllowedRole = normalizedRole === 'superadmin' || normalizedRole === 'recruiter_manager'
+  const canVendorManage = isVendorAllowedRole && hasPermission('vendor_manage')
+  const canVendorDispatch = isVendorAllowedRole && hasPermission('vendor_dispatch')
+  const canVendorReview = isVendorAllowedRole && hasPermission('vendor_review')
   const canUseVendors = canVendorManage || canVendorDispatch || canVendorReview
 
   const availableTabs = [
@@ -123,7 +124,13 @@ export function useRequirementDetailOverviewState(props: RequirementDetailOvervi
       const res = await vendorsService.saveBudget(vendorReqKey, val, currency)
       setVendorSummary((prev) =>
         prev
-          ? { ...prev, vendorBudget: res.vendorBudget, vendorBudgetCurrency: res.vendorBudgetCurrency }
+          ? {
+              ...prev,
+              vendorBudget: res.vendorBudget,
+              vendorBudgetCurrency: res.vendorBudgetCurrency,
+              vendorBudgetModified: res.vendorBudgetModified ?? true,
+              vendorBudgetReason: res.vendorBudgetReason ?? null,
+            }
           : prev,
       )
       showToast('Vendor budget saved.')
@@ -613,6 +620,8 @@ export function useRequirementDetailOverviewState(props: RequirementDetailOvervi
     canUseVendors,
     vendorReqKey,
     vendorSummary,
+    vendorBudgetModified: Boolean(vendorSummary?.vendorBudgetModified),
+    vendorBudgetReason: vendorSummary?.vendorBudgetReason || 'Modify and save the vendor budget first before forwarding.',
     reloadVendorSummary,
     vendorBudgetInput,
     setVendorBudgetInput,

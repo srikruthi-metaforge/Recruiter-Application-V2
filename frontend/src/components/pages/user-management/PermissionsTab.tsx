@@ -51,9 +51,9 @@ export function PermissionsTab({
                 <option value="Super Admin">Super Admin</option>
                 <option value="Admin">Admin</option>
                 <option value="Team Lead">Team Lead</option>
+                <option value="Recruiter Manager">Recruiter Manager</option>
                 <option value="Recruiter">Recruiter</option>
                 <option value="Dev Team">Dev Team</option>
-                <option value="Client Reviewer">Client Reviewer</option>
               </select>
             </div>
           </div>

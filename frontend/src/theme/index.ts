@@ -134,6 +134,15 @@ export const roleTheme: Record<
     accentDark: '#0C6378',
     gradient: 'linear-gradient(135deg, #0E7490 0%, #0891B2 100%)',
   },
+  recruiter_manager: {
+    label: 'Recruiter Manager',
+    portalTitle: 'Recruiter Manager Workspace',
+    portalDesc: 'Recruiting workflow, requirement assignments, and vendor sourcing.',
+    accent: '#0F766E',
+    accentLight: '#F0FDFA',
+    accentDark: '#115E59',
+    gradient: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
+  },
   recruiter: {
     label: 'Recruiter',
     portalTitle: 'Recruiter Workspace',
