@@ -1,7 +1,8 @@
-import React, { useRef } from 'react'
-import { Upload, Sparkles, Bookmark, FileText, CheckCircle2, X, Trash2 } from 'lucide-react'
+import React, { useRef, useState } from 'react'
+import { Upload, Sparkles, Bookmark, FileText, CheckCircle2, X, Trash2, Gauge } from 'lucide-react'
 import { AddCandidateVm } from './useAddCandidatePage'
 import type { BulkQueueItem, BulkQueueStatus } from './useAddCandidatePageState'
+import { AddCandidateAtsInline } from './AddCandidateAtsInline'
 
 export function AddCandidateParser({ vm }: { vm: AddCandidateVm }) {
   const {
@@ -18,6 +19,7 @@ export function AddCandidateParser({ vm }: { vm: AddCandidateVm }) {
   } = vm
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [showAtsTester, setShowAtsTester] = useState(false)
   const isBulk = importMode === 'bulk'
   const activeQueueCount = bulkQueue.filter((q) => q.status !== 'submitted').length
   const isQueueFull = isBulk && activeQueueCount >= 5
@@ -194,7 +196,19 @@ export function AddCandidateParser({ vm }: { vm: AddCandidateVm }) {
           {isBulk ? (
             <BulkSummary queue={bulkQueue} />
           ) : (
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-3 shrink-0 flex-wrap justify-end">
+            <button
+              type="button"
+              onClick={() => setShowAtsTester((v) => !v)}
+              className={`px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer border ${
+                showAtsTester
+                  ? 'bg-violet-700 text-white border-violet-700'
+                  : 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5" />
+              Check JD Match
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -218,6 +232,8 @@ export function AddCandidateParser({ vm }: { vm: AddCandidateVm }) {
           </div>
           )}
         </div>
+
+        {!isBulk && showAtsTester && <AddCandidateAtsInline vm={vm} />}
 
         {isBulk && bulkQueue.length > 0 && <BulkQueueList vm={vm} />}
       </div>

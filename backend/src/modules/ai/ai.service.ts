@@ -7,15 +7,19 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
+import * as path from 'path';
 import { AIRepository } from './repositories/ai.repository';
 import { Candidate, CandidateDocument } from '../candidates/schemas/candidate.schema';
 import { Requirement, RequirementDocument } from '../requirements/schemas/requirement.schema';
 import { FilesService } from '../files/files.service';
+import { extractJdTextFromBuffer } from '../jd-parser/extract-jd-text';
 
 @Injectable()
 export class AIService {
   private readonly aiProvider: string;
   private readonly gatewayUrl: string;
+  private readonly pythonApiUrl: string;
+  private readonly pythonApiKey: string;
 
   constructor(
     private readonly aiRepository: AIRepository,
@@ -28,6 +32,14 @@ export class AIService {
   ) {
     this.aiProvider = this.configService.get<string>('AI_PROVIDER') || 'metaforge-ai-v2';
     this.gatewayUrl = this.configService.get<string>('AI_GATEWAY_URL') || '';
+    this.pythonApiUrl = (
+      this.configService.get<string>('PYTHON_API_URL') ||
+      this.configService.get<string>('ATS_MATCHER_API_URL') ||
+      'http://127.0.0.1:8000'
+    )
+      .trim()
+      .replace(/\/$/, '');
+    this.pythonApiKey = (this.configService.get<string>('PYTHON_API_KEY') || '').trim();
   }
 
   private async callGateway<T>(path: string, body: Record<string, unknown>): Promise<T | null> {
@@ -325,6 +337,119 @@ export class AIService {
       suggestedRoles: ['Senior Frontend Developer', 'Full Stack Engineer', 'Lead React Specialist'],
       aiTags: ['Top 10% Candidate', 'Verified Skills', 'Fast Notice Period'],
     };
+  }
+
+  /**
+   * Extract plain text from uploaded JD/Resume file via Final-ATS Python endpoint
+   * (with local NestJS PDF/DOCX/TXT fallback).
+   */
+  async extractFinalAtsText(file: {
+    buffer: Buffer;
+    originalname: string;
+    mimetype?: string;
+    size: number;
+  }) {
+    const filename = file.originalname || 'document.txt';
+    const ext = path.extname(filename).toLowerCase();
+    if (!['.pdf', '.docx', '.doc', '.txt'].includes(ext)) {
+      throw new BadRequestException(`Unsupported file type "${ext}". Allowed: PDF, DOCX, DOC, TXT.`);
+    }
+    if (ext === '.txt') {
+      const text = file.buffer.toString('utf-8').trim();
+      if (!text) throw new BadRequestException('Uploaded text file is empty.');
+      return { success: true, filename, text, chars: text.length };
+    }
+    if (this.pythonApiUrl) {
+      try {
+        const form = new FormData();
+        form.append(
+          'file',
+          new Blob([Uint8Array.from(file.buffer)], {
+            type: file.mimetype || 'application/octet-stream',
+          }),
+          filename,
+        );
+        const headers: Record<string, string> = {};
+        if (this.pythonApiKey) headers['X-API-Key'] = this.pythonApiKey;
+        const res = await fetch(`${this.pythonApiUrl}/v1/final-ats/extract-text`, {
+          method: 'POST',
+          headers,
+          body: form,
+          signal: AbortSignal.timeout(60_000),
+        });
+        const payload: any = await res.json().catch(() => null);
+        if (res.ok && payload?.success && payload?.text) {
+          return payload;
+        }
+      } catch {
+        // fall through to local NestJS extraction
+      }
+    }
+    const fallback = await extractJdTextFromBuffer(file.buffer, filename);
+    if (fallback.text) {
+      return { success: true, filename, text: fallback.text, chars: fallback.text.length };
+    }
+    throw new BadRequestException(
+      fallback.error || `Could not extract text from "${filename}". Try PDF, DOCX, or TXT.`,
+    );
+  }
+
+  /**
+   * Proxy multipart Final-ATS scoring request to Python FastAPI (/v1/final-ats/score).
+   */
+  async scoreWithFinalAts(input: {
+    resumeFile?: { buffer: Buffer; originalname: string; mimetype?: string; size: number };
+    jdFile?: { buffer: Buffer; originalname: string; mimetype?: string; size: number };
+    resumeText?: string;
+    jdText?: string;
+    jobTitleKeywords?: string;
+    useLlm?: string;
+  }) {
+    if (!input.resumeFile && !input.resumeText?.trim()) {
+      throw new BadRequestException('Drop a resume file or provide resume text.');
+    }
+    if (!input.jdFile && !input.jdText?.trim()) {
+      throw new BadRequestException('Upload a JD file or enter JD text manually.');
+    }
+
+    const form = new FormData();
+    if (input.resumeFile?.buffer?.length) {
+      form.append(
+        'resume',
+        new Blob([Uint8Array.from(input.resumeFile.buffer)], {
+          type: input.resumeFile.mimetype || 'application/octet-stream',
+        }),
+        input.resumeFile.originalname || 'resume.pdf',
+      );
+    }
+    if (input.jdFile?.buffer?.length) {
+      form.append(
+        'jdFile',
+        new Blob([Uint8Array.from(input.jdFile.buffer)], {
+          type: input.jdFile.mimetype || 'application/octet-stream',
+        }),
+        input.jdFile.originalname || 'jd.pdf',
+      );
+    }
+    if (input.resumeText?.trim()) form.append('resumeText', input.resumeText.trim());
+    if (input.jdText?.trim()) form.append('jdText', input.jdText.trim());
+    if (input.jobTitleKeywords?.trim()) form.append('jobTitleKeywords', input.jobTitleKeywords.trim());
+    if (input.useLlm) form.append('useLlm', input.useLlm);
+
+    const headers: Record<string, string> = {};
+    if (this.pythonApiKey) headers['X-API-Key'] = this.pythonApiKey;
+
+    const res = await fetch(`${this.pythonApiUrl}/v1/final-ats/score`, {
+      method: 'POST',
+      headers,
+      body: form,
+      signal: AbortSignal.timeout(90_000),
+    });
+    const payload: any = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new BadRequestException(payload?.detail || payload?.message || `Final-ATS API error (${res.status})`);
+    }
+    return payload;
   }
 
   /**

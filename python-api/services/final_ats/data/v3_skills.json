@@ -1,0 +1,46 @@
+{
+ "aliases": {
+  "3DEXPERIENCE": ["3DX","3DExperience","3D Experience","3DExpereince"],
+  "CATIA": ["CATIA V5","CATIA V6"], "Siemens NX": ["NX","Unigraphics"],
+  "PLM": ["product lifecycle management","PLM applications"], "CAD": ["computer aided design"],
+  "CAD data model": ["CAD data structure"], "Design": ["basic design knowledge","design engineering"],
+  "Migration": ["migration experience","data migration"], "Engineering Templates": ["Engg Templates"],
+  "Business Analysis": ["business analyst"], "Requirements Gathering": ["requirement gathering","requirement elicitation","requirements elicitation","gathered business requirements","gathered requirements"],
+  "Business Process Mapping": ["process mapping","process flows"], "User Stories": ["user story"],
+  "Acceptance Criteria": [], "BPMN": ["business process model and notation"], "Visio": ["Microsoft Visio"],
+  "Excel": ["Microsoft Excel","MS Excel"], "SQL": ["SQL Basics"], "Power BI": ["Microsoft Power BI","PowerBI"],
+  "UAT": ["user acceptance testing"], "Functional Documentation": ["functional specifications","FRD","functional requirement documents"],
+  "Business Process Improvement": ["process improvement","process improvements","process optimization","process optimisation"],
+  "Root Cause Analysis": ["RCA"], "Backlog Management": ["backlog grooming","backlog refinement"],
+  "Facilitation Skills": ["facilitation","facilitated"], "Change Management": ["change request management"],
+  "ServiceNow": ["Service Now"], "ITSM": ["IT service management"], "CMDB": ["configuration management database"],
+  "GlideRecord": [], "Flow Designer": [], "HRSD": [], "ITOM": [], "ITIL": [],
+  "Bank Reconciliation": ["bank reconciliations"], "Tally ERP": ["Tally","TallyPrime"], "SAP": [], "GST": [], "TDS": [],
+  "ONNX Runtime": ["onnxruntime"], "OpenCV": ["Open CV"], "Face Detection": ["facial detection"],
+  "GNSS": ["global navigation satellite system"], "VC++": ["Visual C++"], "Firmware": [],
+  "CREO": ["PTC Creo"], "AutoCAD": [], "ENOVIA": [], "SolidWorks": [], "Power Copies": ["PowerCopy"],
+  "LIMS": ["laboratory information management system"], "SampleManager": [],
+  "Salesforce": ["SFDC"], "Lightning Web Components": ["LWC"], "VLSI": [], "Verilog": [], "SystemVerilog": [],
+  "FPGA": [], "ASIC": [], "RTL": [], "SIEM": [], "SOC": [], "Splunk": [], "BGP": [], "OSPF": [],
+  "HL7": [], "FHIR": [], "GMP": [], "GD&T": ["geometric dimensioning and tolerancing"],
+  "Recruitment": ["recruiting"], "Talent Acquisition": [], "SEO": ["search engine optimization"], "CRM": ["customer relationship management"]
+ },
+ "related": {
+  "Azure DevOps": ["Jira","Jenkins"], "3DEXPERIENCE": ["CATIA V5","ENOVIA"],
+  "PLM": ["ENOVIA","Autodesk Vault"], "Tableau": ["Power BI"], "Power BI": ["Tableau"],
+  "PostgreSQL": ["MySQL"], "MySQL": ["PostgreSQL"], "AWS": ["Azure","GCP"], "Azure": ["AWS","GCP"],
+  "Visio": ["Draw.io"], "Apache Spark": ["PySpark"], "PySpark": ["Apache Spark"]
+ },
+ "domains": {
+  "accounting": ["accountant","accounting","accounts payable","bank reconciliation"],
+  "mechanical": ["CAD","PLM","CATIA","mechanical design","SolidWorks"],
+  "vision": ["computer vision","face detection","OpenCV"],
+  "analysis": ["business analyst","business analysis","systems analyst"],
+  "platform": ["ServiceNow","ITSM","GlideRecord"],
+  "navigation": ["GNSS","satellite navigation"], "firmware": ["firmware","embedded systems","microcontroller"],
+  "quality": ["QA","quality analyst","automation testing","test automation"],
+  "data": ["data engineer","data engineering","data pipelines"],
+  "health": ["healthcare","hospital","clinical"], "sales": ["sales","account executive"],
+  "telecom": ["telecommunications","network engineer"], "silicon": ["VLSI","ASIC","FPGA"]
+ }
+}

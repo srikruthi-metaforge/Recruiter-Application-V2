@@ -1,0 +1,5 @@
+# Local inference assets are provisioned by setup_model.py and requirements-semantic.txt.
+models/minilm/
+# Local calibrated profile and rollback audit copies
+data/active_v31_weights.json
+data/rolled_back_v31_weights_*.json
