@@ -58,7 +58,7 @@ export function AddCandidateBasicFields({ vm }: { vm: AddCandidateVm }) {
             {/* Candidate Name */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Candidate Name (optional)
+                Candidate Name <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -86,7 +86,7 @@ export function AddCandidateBasicFields({ vm }: { vm: AddCandidateVm }) {
             {/* Contact Number */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Contact Number (optional)
+                Contact Number <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -100,7 +100,7 @@ export function AddCandidateBasicFields({ vm }: { vm: AddCandidateVm }) {
             {/* Email */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Email (optional)
+                Email <span className="text-rose-500">*</span>
               </label>
               <input
                 type="email"
