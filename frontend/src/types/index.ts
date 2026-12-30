@@ -175,6 +175,7 @@ export interface Submission {
   match: string
   recruiter: string
   recruiterId?: string
+  recruiterEmail?: string
   resumeUrl?: string
   email?: string
   phone?: string

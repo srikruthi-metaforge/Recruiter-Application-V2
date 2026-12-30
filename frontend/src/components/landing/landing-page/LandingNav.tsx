@@ -19,15 +19,9 @@ export function LandingNav({ vm }: { vm: LandingVm }) {
       {/* Navigation Bar                                                    */}
       {/* ---------------------------------------------------------------- */}
       <header className="sticky top-0 z-50 bg-white/75 backdrop-blur-2xl border-b border-slate-200/80 shadow-sm">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 h-14 sm:h-15 flex items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 h-14 sm:h-15 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <MetaforgeLogo variant="dark" size="md" />
-            <span className="hidden sm:block h-6 w-px bg-slate-200" />
-            <span className="hidden sm:block text-[10px] font-mono text-slate-500 uppercase tracking-widest font-bold leading-tight">
-              Recruiter Intelligence
-              <br />
-              Platform
-            </span>
           </div>
 
           <nav className="hidden lg:flex items-center gap-1">
@@ -35,27 +29,27 @@ export function LandingNav({ vm }: { vm: LandingVm }) {
               <a
                 key={link.href}
                 href={link.href}
-                className="px-3.5 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                className="px-3.5 py-2 rounded-lg text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
               >
                 {link.label}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               onClick={onRequestAccess}
-              className="hidden sm:inline-flex h-10 items-center px-4 rounded-xl border border-slate-300 bg-white/70 backdrop-blur-md text-slate-700 text-xs font-bold hover:bg-slate-50 hover:border-slate-400 transition-all cursor-pointer shadow-sm"
+              className="hidden sm:inline-flex h-10 items-center px-4 rounded-xl border border-slate-300 bg-white/70 backdrop-blur-md text-slate-700 text-sm font-bold hover:bg-slate-50 hover:border-slate-400 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
             >
               Request Workspace Access
             </button>
             <button
               type="button"
               onClick={onSignIn}
-              className="inline-flex h-10 items-center gap-2 px-4 sm:px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-blue-600/25 hover:shadow-blue-600/35 transition-all active:scale-[0.98] cursor-pointer"
+              className="inline-flex h-10 items-center gap-2 px-4 sm:px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-blue-600/25 hover:shadow-blue-600/35 transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0"
             >
-              Sign In to MRAP <ArrowRight className="w-4 h-4" />
+              Sign In to MRAP <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
             <button
               type="button"

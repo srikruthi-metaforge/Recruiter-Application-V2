@@ -1,13 +1,14 @@
 import { apiErrorMessage } from '../../../services/candidatePayload'
-import { RESUME_BULK_BATCH, filesService, resumeParserService, uploadedFileId, type ParsedResume } from '../../../services/workspace.service'
+import { filesService, resumeParserService, uploadedFileId, type ParsedResume } from '../../../services/workspace.service'
 import type { AddCandidateVmState, BulkQueueItem } from './useAddCandidatePageState'
 
 const ALLOWED = /\.(pdf|docx?|txt|png|jpe?g|webp|bmp|tiff?)$/i
 const MAX_BYTES = 15 * 1024 * 1024
 
 /**
- * Bulk import: resumes are queued, parsed by the backend in batches of RESUME_BULK_BATCH,
- * and stay in the queue until the recruiter reviews and submits (or removes) each one.
+ * Bulk import: resumes are queued, parsed one-by-one via the single-file endpoint
+ * (same reliable path as Retry) so one slow or failing file never times out or fails
+ * the entire batch, and each card updates immediately as it finishes.
  */
 export function useAddCandidateBulkHandlers(
   s: AddCandidateVmState,
@@ -19,39 +20,35 @@ export function useAddCandidateBulkHandlers(
     setBulkQueue((prev) => prev.map((q) => (ids.includes(q.id) ? { ...q, ...update(q) } : q)))
 
   const parseItems = async (items: BulkQueueItem[]) => {
-    for (let i = 0; i < items.length; i += RESUME_BULK_BATCH) {
-      const batch = items.slice(i, i + RESUME_BULK_BATCH)
-      const ids = batch.map((b) => b.id)
-      patch(ids, () => ({ status: 'parsing', error: undefined }))
+    const ids = items.map((b) => b.id)
+    patch(ids, () => ({ status: 'queued', error: undefined }))
+
+    for (const item of items) {
+      patch([item.id], () => ({ status: 'parsing', error: undefined }))
       try {
-        const [res, uploaded] = await Promise.all([
-          resumeParserService.parseBulk(batch.map((b) => b.file)),
-          Promise.all(batch.map(async (b) => {
-            try {
-              const stored = await filesService.upload(b.file)
-              return { id: b.id, fileId: uploadedFileId(stored) }
-            } catch {
-              return { id: b.id, fileId: '' }
-            }
-          })),
+        const [res, storedId] = await Promise.all([
+          resumeParserService.parse(item.file),
+          filesService
+            .upload(item.file)
+            .then((stored) => uploadedFileId(stored))
+            .catch(() => ''),
         ])
-        const fileIds = new Map(uploaded.map((item) => [item.id, item.fileId]))
-        const results = res.results || []
-        setBulkQueue((prev) =>
-          prev.map((q) => {
-            const idx = ids.indexOf(q.id)
-            if (idx === -1) return q
-            const r = results[idx]
-            const storedId = fileIds.get(q.id) || q.resumeFileId
-            if (r?.status === 'done' && r.data) {
-              return { ...q, status: 'parsed', data: r.data, error: undefined, resumeFileId: storedId || undefined }
-            }
-            return { ...q, status: 'failed', error: r?.error || 'Could not parse this resume', resumeFileId: storedId || undefined }
-          }),
-        )
-        if (res.notice) h.showError(`Parsed with the local parser: ${res.notice}`)
+        if (res?.data) {
+          patch([item.id], (q) => ({
+            status: 'parsed',
+            data: res.data,
+            error: undefined,
+            resumeFileId: storedId || q.resumeFileId || undefined,
+          }))
+        } else {
+          patch([item.id], (q) => ({
+            status: 'failed',
+            error: 'Could not parse this resume',
+            resumeFileId: storedId || q.resumeFileId || undefined,
+          }))
+        }
       } catch (err) {
-        patch(ids, () => ({ status: 'failed', error: apiErrorMessage(err) }))
+        patch([item.id], () => ({ status: 'failed', error: apiErrorMessage(err) }))
       }
     }
   }
