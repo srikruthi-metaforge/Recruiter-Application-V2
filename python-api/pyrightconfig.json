@@ -1,0 +1,9 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "extraPaths": [
+    ".",
+    "services/resume_parser",
+    "services/jd_parser"
+  ]
+}

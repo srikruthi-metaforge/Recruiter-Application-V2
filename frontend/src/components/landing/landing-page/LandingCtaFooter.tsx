@@ -17,7 +17,7 @@ export function LandingCtaFooter({ vm }: { vm: LandingVm }) {
       {/* Final CTA Section                                                */}
       {/* ---------------------------------------------------------------- */}
       <section className="py-16 sm:py-20 lg:py-24 bg-white border-t border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8">
           <div className="relative rounded-3xl bg-[#0B1021] overflow-hidden px-7 sm:px-12 lg:px-16 py-12 sm:py-16 text-center shadow-2xl border border-slate-800">
             <div className="absolute -top-24 left-1/4 w-96 h-96 bg-blue-600/25 rounded-full blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 right-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
@@ -55,7 +55,7 @@ export function LandingCtaFooter({ vm }: { vm: LandingVm }) {
       {/* Footer                                                            */}
       {/* ---------------------------------------------------------------- */}
       <footer className="bg-white border-t border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <MetaforgeLogo variant="dark" size="sm" />
             <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest font-bold">

@@ -13,7 +13,7 @@ export function LandingGovernance({ vm }: { vm: LandingVm }) {
       {/* Governance & Trust Positioning                                    */}
       {/* ---------------------------------------------------------------- */}
       <section id="governance" className="py-16 sm:py-20 lg:py-24 bg-slate-50">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8">
           <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             <div>
               <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-blue-50 border border-blue-200/80 text-blue-700 text-[11px] font-mono font-bold uppercase tracking-wider mb-4">

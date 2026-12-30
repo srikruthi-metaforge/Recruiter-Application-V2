@@ -44,7 +44,7 @@ export function LandingHero({ vm }: { vm: LandingVm }) {
       <div className="absolute -top-32 -left-24 w-[500px] h-[500px] bg-blue-600/25 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-[-20%] right-[-10%] w-[560px] h-[560px] bg-indigo-600/20 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 sm:py-20 lg:py-24">
+      <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8 py-16 sm:py-20 lg:py-24">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] gap-12 lg:gap-14 items-center">
           <div>
             <div

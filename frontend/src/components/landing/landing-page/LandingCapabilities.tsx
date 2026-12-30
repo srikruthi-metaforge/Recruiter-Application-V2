@@ -12,7 +12,7 @@ export function LandingCapabilities({ vm }: { vm: LandingVm }) {
       {/* Enterprise Capabilities Grid                                      */}
       {/* ---------------------------------------------------------------- */}
       <section id="capabilities" className="py-16 sm:py-20 lg:py-24 bg-white border-b border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8">
           <SectionHeading
             eyebrow="Enterprise Capabilities"
             title="Comprehensive module suite for enterprise hiring teams"
