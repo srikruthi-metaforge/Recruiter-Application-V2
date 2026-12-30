@@ -23,8 +23,82 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
   })
   const [rejectReasonById, setRejectReasonById] = useState<Record<number, string>>({})
   const [reviewingCandidate, setReviewingCandidate] = useState<any | null>(null)
+  const [savingEdits, setSavingEdits] = useState(false)
+  const [editForm, setEditForm] = useState<Record<string, any>>({})
   const [manualOpenId, setManualOpenId] = useState<number | null>(null)
   const [manualForm, setManualForm] = useState({ full_name: '', email: '', phone: '', skills: '' })
+
+  const openReviewModal = (c: any) => {
+    setReviewingCandidate(c)
+    const skillsArr: string[] = Array.isArray(c.skills_list)
+      ? c.skills_list
+      : typeof c.skills === 'string'
+        ? (() => {
+            try {
+              const p = JSON.parse(c.skills)
+              return Array.isArray(p) ? p : []
+            } catch {
+              return c.skills.split(',').map((s: string) => s.trim()).filter(Boolean)
+            }
+          })()
+        : []
+    setEditForm({
+      full_name: c.full_name || '',
+      email: c.email || '',
+      phone: c.phone || '',
+      education: c.education || '',
+      current_company: c.current_company || '',
+      skills: skillsArr.join(', '),
+      total_experience_years: c.total_experience_years != null ? String(c.total_experience_years) : '',
+      relevant_experience_years: c.relevant_experience_years != null ? String(c.relevant_experience_years) : '',
+      current_ctc: c.current_ctc != null ? String(c.current_ctc) : '',
+      expected_ctc: c.expected_ctc != null ? String(c.expected_ctc) : '',
+      notice_period_days: c.notice_period_days != null ? String(c.notice_period_days) : '',
+      location: c.location || '',
+      notes: c.notes || '',
+    })
+  }
+
+  const handleSaveEdits = async () => {
+    if (!reviewingCandidate) return
+    setSavingEdits(true)
+    try {
+      const updates: Record<string, any> = {
+        full_name: editForm.full_name,
+        email: editForm.email,
+        phone: editForm.phone,
+        education: editForm.education,
+        current_company: editForm.current_company,
+        skills: editForm.skills,
+        total_experience_years: editForm.total_experience_years,
+        relevant_experience_years: editForm.relevant_experience_years,
+        current_ctc: editForm.current_ctc,
+        expected_ctc: editForm.expected_ctc,
+        notice_period_days: editForm.notice_period_days,
+        location: editForm.location,
+        notes: editForm.notes,
+      }
+      await vendorsService.editCandidate(reviewingCandidate.id, updates)
+      showToast('Candidate edits saved.')
+      await loadCandidates()
+      setReviewingCandidate((prev: any) =>
+        prev
+          ? {
+              ...prev,
+              ...updates,
+              skills_list: String(editForm.skills || '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            }
+          : null,
+      )
+    } catch (err) {
+      showToast(apiErrorMessage(err) || 'Failed to save edits')
+    } finally {
+      setSavingEdits(false)
+    }
+  }
 
   const loadCandidates = async () => {
     if (!canVendorReview || !vendorReqKey) return
@@ -411,7 +485,7 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
                           <div className="flex flex-col items-start gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setReviewingCandidate(c)}
+                              onClick={() => openReviewModal(c)}
                               className="px-4 py-1.5 rounded-lg bg-[#523DF6] hover:bg-[#4330DB] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
                             >
                               Review
@@ -436,158 +510,413 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
           </div>
         )}
 
-        {/* Review Modal */}
-        {reviewingCandidate && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-            onClick={() => setReviewingCandidate(null)}
-          >
+        {/* Review Modal (exact 3-column workspace design) */}
+        {reviewingCandidate && (() => {
+          const rc = reviewingCandidate
+          const vendorName = rc.source_label || rc.sources?.[0]?.vendor_name || 'Vendor'
+          const candCode = `CAND-${rc.candidate_id ?? rc.id}`
+          const scoreText = rc.jd_match_score != null ? `${Number(rc.jd_match_score).toFixed(1)}%` : null
+          const explanation = rc.match_details?.explanation || ''
+          const skillChips = String(editForm.skills || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+          const eb = rc.email_body_values || {}
+          const ebCurr = eb.current_ctc_raw || '—'
+          const ebExp = eb.expected_ctc_raw || '—'
+          const ebNp = eb.notice_period_days != null ? `${eb.notice_period_days}d` : '—'
+          const receivedText =
+            rc.received_display ||
+            (rc.received_at
+              ? new Date(rc.received_at).toLocaleString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })
+              : '—')
+          const sources: any[] = Array.isArray(rc.sources) ? rc.sources : []
+
+          return (
             <div
-              className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+              onClick={() => setReviewingCandidate(null)}
             >
-              <div className="flex items-start justify-between gap-4 border-b border-gray-200 bg-slate-50 px-6 py-4">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    Review — {reviewingCandidate.full_name || 'Candidate'}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {reviewingCandidate.source_label || reviewingCandidate.sources?.[0]?.vendor_name || 'Vendor'} • CAND-
-                    {reviewingCandidate.candidate_id ?? reviewingCandidate.id}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setReviewingCandidate(null)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3 rounded-xl border border-gray-200 bg-slate-50/60 p-4">
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Email</span>
-                    <div className="font-medium text-slate-900 mt-0.5 break-all">{reviewingCandidate.email || '—'}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Phone</span>
-                    <div className="font-medium text-slate-900 mt-0.5">{reviewingCandidate.phone || '—'}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Company</span>
-                    <div className="font-medium text-slate-900 mt-0.5">{reviewingCandidate.current_company || '—'}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Location</span>
-                    <div className="font-medium text-slate-900 mt-0.5">{reviewingCandidate.location || '—'}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Experience</span>
-                    <div className="font-medium text-slate-900 mt-0.5">
-                      {reviewingCandidate.total_experience_years != null
-                        ? `${Number(reviewingCandidate.total_experience_years).toFixed(1)} years`
-                        : '—'}
-                      {reviewingCandidate.relevant_experience_years != null &&
-                        ` (${Number(reviewingCandidate.relevant_experience_years).toFixed(1)} yrs rel.)`}
+              <div
+                className="w-full max-w-[1160px] rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Header */}
+                <div className="px-7 pt-6 pb-4 space-y-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#5B45F6]">
+                        Your Recruitment Workspace
+                      </div>
+                      <h3 className="text-2xl font-bold text-slate-900 mt-0.5">
+                        {rc.full_name || 'Candidate'}
+                      </h3>
                     </div>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 font-semibold uppercase text-[10px]">Notice / CTC</span>
-                    <div className="font-medium text-slate-900 mt-0.5">
-                      {reviewingCandidate.notice_period_days != null ? `${reviewingCandidate.notice_period_days} days` : '—'} •{' '}
-                      {reviewingCandidate.current_ctc || '—'} → {reviewingCandidate.expected_ctc || '—'}
-                    </div>
-                  </div>
-                </div>
-
-                {Array.isArray(reviewingCandidate.flags) && reviewingCandidate.flags.length > 0 && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800 space-y-1">
-                    <div className="font-bold text-[11px] uppercase">Needs confirmation</div>
-                    {reviewingCandidate.flags.map((fl: string) => (
-                      <div key={fl}>• {fl}</div>
-                    ))}
-                  </div>
-                )}
-
-                {Array.isArray(reviewingCandidate.missing_fields) && reviewingCandidate.missing_fields.length > 0 && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-700">
-                    <span className="font-bold">Missing fields: </span>
-                    {reviewingCandidate.missing_fields.join(', ')}
-                  </div>
-                )}
-
-                {reviewingCandidate.review_status !== 'rejected' && reviewingCandidate.review_status !== 'submitted' && (
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase">Rejection reason (if rejecting)</label>
-                    <input
-                      type="text"
-                      placeholder="Enter rejection reason"
-                      value={rejectReasonById[reviewingCandidate.id] || ''}
-                      onChange={(e) =>
-                        setRejectReasonById((p) => ({ ...p, [reviewingCandidate.id]: e.target.value }))
-                      }
-                      className="w-full h-9 px-3 rounded-lg border border-slate-200 text-xs outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-slate-50 px-6 py-3.5">
-                <div>
-                  {reviewingCandidate.sources?.[0]?.attachment_id && (
-                    <a
-                      href={vendorsService.resumeDownloadUrl(reviewingCandidate.sources[0].attachment_id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold"
+                    <button
+                      type="button"
+                      onClick={() => setReviewingCandidate(null)}
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      Download Resume
-                    </a>
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {(scoreText || explanation) && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-700">
+                      <span className="font-bold text-slate-900">
+                        AI suggestion{scoreText ? ` (${scoreText})` : ''}:
+                      </span>{' '}
+                      {explanation || 'Review candidate details before confirming.'}
+                    </div>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {reviewingCandidate.duplicate_status === 'possible_duplicate' && (
+
+                {/* Scrollable Body */}
+                <div className="flex-1 overflow-y-auto px-7 pb-4 space-y-4">
+                  {/* Top 3-Column Grid */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {/* Card 1: Contact & basic information */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5">
+                      <h4 className="text-sm font-bold text-slate-900">Contact &amp; basic information</h4>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Reference</div>
+                          <div className="font-semibold text-slate-800 mt-1">{candCode}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Email</div>
+                          <input
+                            type="text"
+                            value={editForm.email || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Phone</div>
+                          <input
+                            type="text"
+                            value={editForm.phone || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Source</div>
+                          <div className="font-semibold text-slate-800 mt-1.5 uppercase">{vendorName}</div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Highest Qualification
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.education || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, education: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Current Company
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.current_company || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, current_company: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Current Designation
+                          </div>
+                          <div className="text-slate-800 mt-1 leading-snug">
+                            {rc.current_designation || '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Profile Date
+                          </div>
+                          <div className="text-slate-800 mt-1">{rc.profile_date || '—'}</div>
+                        </div>
+                      </div>
+
+                      <div className="text-xs">
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Full Name</div>
+                        <input
+                          type="text"
+                          value={editForm.full_name || ''}
+                          onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))}
+                          className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Card 2: Skills & experience */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 flex flex-col gap-3.5">
+                      <h4 className="text-sm font-bold text-slate-900">Skills &amp; experience</h4>
+
+                      <div className="text-xs">
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Primary Skill</div>
+                        <div className="font-semibold text-slate-900 mt-0.5">{rc.primary_skill || '—'}</div>
+                      </div>
+
+                      <div className="text-xs flex-1 flex flex-col gap-2">
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Skills</div>
+                        <div className="max-h-[155px] overflow-y-auto pr-1 flex flex-wrap gap-1.5 content-start">
+                          {skillChips.length > 0 ? (
+                            skillChips.map((sk, idx) => (
+                              <span
+                                key={`${sk}-${idx}`}
+                                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-700"
+                              >
+                                {sk}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">No skills listed</span>
+                          )}
+                        </div>
+                        <input
+                          type="text"
+                          value={editForm.skills || ''}
+                          onChange={(e) => setEditForm((p) => ({ ...p, skills: e.target.value }))}
+                          placeholder="Comma-separated skills"
+                          className="w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Total Experience - Years
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.total_experience_years || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, total_experience_years: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Relevant Experience - Years
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.relevant_experience_years || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, relevant_experience_years: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Card 3: Compensation & availability */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5">
+                      <h4 className="text-sm font-bold text-slate-900">Compensation &amp; availability</h4>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Current Annual CTC
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Not provided"
+                            value={editForm.current_ctc || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, current_ctc: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Expected Annual CTC
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Not provided"
+                            value={editForm.expected_ctc || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, expected_ctc: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Currency</div>
+                          <div className="font-semibold text-slate-900 mt-1.5">{rc.ctc_currency || 'INR'}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Notice Period - Days
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.notice_period_days || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, notice_period_days: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Current Location
+                          </div>
+                          <input
+                            type="text"
+                            value={editForm.location || ''}
+                            onChange={(e) => setEditForm((p) => ({ ...p, location: e.target.value }))}
+                            className="mt-1 w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs text-slate-900 outline-none focus:border-[#523DF6]"
+                          />
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                            Received (Outlook)
+                          </div>
+                          <div className="text-slate-800 mt-1 leading-snug">{receivedText}</div>
+                        </div>
+                      </div>
+
+                      <div className="pt-1 text-[11px] text-slate-600">
+                        <span className="font-bold text-slate-800">Email body:</span> Curr: {ebCurr} | Exp: {ebExp} | NP:{' '}
+                        {ebNp}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom 2-Column Grid: Notes & Resume versions */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+                      <h4 className="text-sm font-bold text-slate-900">Notes</h4>
+                      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Candidate Notes</div>
+                      <textarea
+                        rows={3}
+                        value={editForm.notes || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, notes: e.target.value }))}
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 leading-relaxed outline-none focus:border-[#523DF6]"
+                        placeholder="Add candidate notes..."
+                      />
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5">
+                      <h4 className="text-sm font-bold text-slate-900">Resume versions</h4>
+                      {sources.length > 0 ? (
+                        <div className="space-y-2.5">
+                          {sources.map((src, idx) => (
+                            <div key={src.attachment_id ?? idx} className="text-xs">
+                              <a
+                                href={vendorsService.resumeDownloadUrl(src.attachment_id)}
+                                className="font-semibold text-[#523DF6] underline hover:text-[#4330DB] break-all"
+                              >
+                                {src.original_filename || `Resume #${src.attachment_id}`}
+                              </a>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                Version {idx + 1}
+                                {idx === 0 ? ' · Current' : ''} • {src.vendor_name || vendorName}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-slate-400">No resume attachments recorded.</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {Array.isArray(rc.flags) && rc.flags.length > 0 && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
+                      <span className="font-bold">Needs confirmation: </span>
+                      {rc.flags.join(' • ')}
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Actions */}
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200 bg-white px-7 py-4">
+                  {rc.review_status !== 'submitted' && (
+                    <button
+                      type="button"
+                      disabled={savingEdits}
+                      onClick={() => void handleSaveEdits()}
+                      className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {savingEdits ? 'Saving...' : 'Save Edits'}
+                    </button>
+                  )}
+                  {rc.review_status !== 'confirmed' && rc.review_status !== 'submitted' && (
+                    <button
+                      type="button"
+                      onClick={() => handleConfirm(rc.id)}
+                      className="px-5 py-2 rounded-lg bg-[#523DF6] hover:bg-[#4330DB] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Confirm
+                    </button>
+                  )}
+                  {rc.duplicate_status === 'possible_duplicate' && (
                     <>
                       <button
                         type="button"
-                        onClick={() => handleDuplicate(reviewingCandidate.id, 'merge')}
-                        className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
+                        onClick={() => handleDuplicate(rc.id, 'merge')}
+                        className="px-3.5 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 cursor-pointer"
                       >
                         Merge Duplicate
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDuplicate(reviewingCandidate.id, 'different')}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+                        onClick={() => handleDuplicate(rc.id, 'different')}
+                        className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
                       >
                         Keep Separate
                       </button>
                     </>
                   )}
-                  {reviewingCandidate.review_status !== 'rejected' && reviewingCandidate.review_status !== 'submitted' && (
-                    <button
-                      type="button"
-                      onClick={() => handleReject(reviewingCandidate.id)}
-                      className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 cursor-pointer"
-                    >
-                      Reject
-                    </button>
-                  )}
-                  {reviewingCandidate.review_status !== 'confirmed' && reviewingCandidate.review_status !== 'submitted' && (
-                    <button
-                      type="button"
-                      onClick={() => handleConfirm(reviewingCandidate.id)}
-                      className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer"
-                    >
-                      Confirm
-                    </button>
+                  {rc.review_status !== 'rejected' && rc.review_status !== 'submitted' && (
+                    <>
+                      <input
+                        type="text"
+                        placeholder="Rejection reason..."
+                        value={rejectReasonById[rc.id] || ''}
+                        onChange={(e) =>
+                          setRejectReasonById((p) => ({ ...p, [rc.id]: e.target.value }))
+                        }
+                        className="h-9 min-w-[220px] flex-1 max-w-[300px] rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-rose-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleReject(rc.id)}
+                        className="px-4 py-2 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
 
         {/* Unparsed / Failed Resumes */}
         {unparsed.length > 0 && (

@@ -153,9 +153,29 @@ def extract_skills_section(text: str) -> list[str]:
                 ln = re.sub(r"^\s*[A-Za-z0-9 /&]{2,35}(?::|\|)\s*", "", ln)
                 found.extend(_split_skill_items(ln))
             i += 1
-    # Also extract 2-column skill table rows ('Category | Skill1, Skill2, ...') anywhere in the resume
+    # Also extract 2-column skill table rows ('Category | Skill1, Skill2, ...') outside education/personal sections
+    _NON_SKILL_LEFT_RX = re.compile(
+        r"(?i)^(?:duration|company|organization|employer|designation|role|client|project|education|academic|"
+        r"qualification|degree|diploma|b\.?\s*tech|b\.?\s*e|m\.?\s*tech|m\.?\s*e|mba|mca|bca|b\.?\s*sc|m\.?\s*sc|"
+        r"b\.?\s*com|m\.?\s*com|ph\.?\s*d|university|college|institute|school|name|email|phone|mobile|location|"
+        r"address|domain|experience|date|period|city|state|country|languages?|certifications?|awards?)\b"
+    )
+    _INSTITUTION_RX = re.compile(
+        r"(?i)\b(?:college|university|institute\s+of|school\s+of|polytechnic|vidyalaya|academy|autonomous)\b"
+    )
+    _NON_SKILL_SECTION_RX = re.compile(
+        r"(?i)^\s*(?:education|academic(?:\s+details|\s+qualifications?|\s+background)?|qualifications?|"
+        r"personal\s+(?:details|information)|contact(?:\s+details)?|declaration|references?)\s*[:\-–]?\s*$"
+    )
+    in_non_skill_section = False
     for raw_ln in lines:
-        if "|" not in raw_ln:
+        if _NON_SKILL_SECTION_RX.match(raw_ln):
+            in_non_skill_section = True
+            continue
+        if _SKILL_HEADING_RX.match(raw_ln):
+            in_non_skill_section = False
+            continue
+        if in_non_skill_section or "|" not in raw_ln:
             continue
         parts = [p.strip() for p in raw_ln.split("|", 1)]
         if len(parts) != 2:
@@ -165,7 +185,7 @@ def extract_skills_section(text: str) -> list[str]:
             continue
         if _DATE_OR_YEAR_RX.search(raw_ln) or "@" in raw_ln or "http" in raw_ln.lower():
             continue
-        if re.match(r"(?i)^(?:duration|company|organization|employer|designation|role|client|project|education|name|email|phone|location|domain|experience)\b", left):
+        if _NON_SKILL_LEFT_RX.match(left) or _INSTITUTION_RX.search(right):
             continue
         # Must look like a list of skills (at least 2 comma/semicolon-separated items, not a full prose sentence)
         if ("," in right or ";" in right) and not right.rstrip().endswith("."):
