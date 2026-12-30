@@ -22,26 +22,52 @@ services:
     ports:
       - "3002:3002"
 
+  python-api:
+    build:
+      context: ./python-api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      HOST: "0.0.0.0"
+      PYTHON_API_PORT: "8000"
+      METAFORGE_API_URL: http://backend:3001
+      VENDOR_RESUME_STORAGE_DIR: /app/services/vendor_automation/data/resumes
+    expose:
+      - "8000"
+    volumes:
+      - vendor_resumes:/app/services/vendor_automation/data/resumes
+      - python_api_data:/app/data
+
   backend:
     build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./.env
     depends_on:
       - mongo
       - redis
       - ai-service
+      - python-api
     environment:
       PORT: 3001
-      MONGODB_URI: mongodb://mongo:27017/metaforge_recruiter_v2
-      MONGODB_DB_NAME: metaforge_recruiter_v2
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongo:27017/metaforge_recruiter_v2}
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-metaforge_recruiter_v2}
       REDIS_URL: redis://redis:6379
       WORKER_IN_API: "false"
       # Required: set JWT_SECRET in .env / vault (min 32 chars, not a placeholder).
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set via env or vault}
       JWT_EXPIRES_IN: 8h
-      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080,http://192.168.1.129:3000,http://192.168.1.109:3000,http://192.168.1.129:8080,http://192.168.1.109:8080
-      FORCE_HTTPS: "false"
-      COOKIE_SECURE: "false"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080}
+      FORCE_HTTPS: ${FORCE_HTTPS:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       AI_GATEWAY_URL: http://ai-service:3002
       AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-}
+      PYTHON_API_URL: http://python-api:8000
+      RESUME_PARSER_API_URL: http://python-api:8000
+      JD_PARSER_API_URL: http://python-api:8000
+      VENDOR_API_URL: http://python-api:8000/v1/vendor
       STORAGE_ROOT: /data/storage
       # Demo seed is local-only; never enable in production deployments.
       SEED_ON_START: ${SEED_ON_START:-false}
@@ -66,13 +92,20 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set via env or vault}
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        API_PROXY_URL: http://backend:3001
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
     depends_on:
       - backend
     environment:
       NEXT_PUBLIC_API_URL: /api/v1
       API_PROXY_URL: http://backend:3001
-      FORCE_HTTPS: "false"
+      FORCE_HTTPS: ${FORCE_HTTPS:-false}
       HOSTNAME: "0.0.0.0"
     ports:
       - "3000:3000"
@@ -90,3 +123,5 @@ services:
 volumes:
   mongo_data:
   app_storage:
+  vendor_resumes:
+  python_api_data:
