@@ -900,7 +900,7 @@ export class CandidatesService {
     }
 
     const recruiterQuery: any = {
-      role: 'recruiter',
+      role: { $in: ['recruiter', 'lead'] },
       active: true,
       deletedAt: null,
     };
@@ -1085,7 +1085,7 @@ export class CandidatesService {
     const recruiterUsers = await this.userModel
       .find({
         orgId,
-        role: 'recruiter',
+        role: { $in: ['recruiter', 'lead'] },
         deletedAt: null,
       })
       .select('_id userId name email active')
