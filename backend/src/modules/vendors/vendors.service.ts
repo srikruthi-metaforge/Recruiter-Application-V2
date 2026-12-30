@@ -28,7 +28,7 @@ export class VendorsService {
   ) {}
 
   private get vendorApiUrl(): string {
-    return (process.env.VENDOR_API_URL || 'http://127.0.0.1:8002').replace(/\/+$/, '');
+    return (process.env.VENDOR_API_URL || 'http://127.0.0.1:8000/v1/vendor').replace(/\/+$/, '');
   }
 
   private get internalKey(): string {

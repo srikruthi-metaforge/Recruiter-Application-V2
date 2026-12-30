@@ -3,11 +3,12 @@ from typing import List
 
 try:
     from dotenv import load_dotenv
-    _env_path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".env"))
-    if os.path.exists(_env_path):
-        load_dotenv(_env_path, override=True)
-    else:
-        load_dotenv(override=True)
+    _repo_env_path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", ".env"))
+    _local_env_path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".env"))
+    if os.path.exists(_repo_env_path):
+        load_dotenv(_repo_env_path, override=False)
+    if os.path.exists(_local_env_path):
+        load_dotenv(_local_env_path, override=False)
 except Exception:
     pass
 

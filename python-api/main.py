@@ -21,12 +21,17 @@ from typing import AsyncGenerator, List, Literal, Optional
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env", override=True)
+ROOT_ENV_PATH = BASE_DIR.parent / ".env"
+if ROOT_ENV_PATH.exists():
+    load_dotenv(ROOT_ENV_PATH, override=False)
+load_dotenv(BASE_DIR / ".env", override=False)
 
-# Isolate internal service packages cleanly (resume uses `src/`, JD uses `app/`).
+# Isolate internal service packages cleanly (resume uses `src/`, JD uses `app/`, vendor uses `vendor_sourcing/`).
 RESUME_DIR = BASE_DIR / "services" / "resume_parser"
 JD_DIR = BASE_DIR / "services" / "jd_parser"
-for p in (str(BASE_DIR), str(RESUME_DIR), str(JD_DIR)):
+VENDOR_DIR = BASE_DIR / "services" / "vendor_automation"
+VENDOR_SRC_DIR = VENDOR_DIR / "src"
+for p in (str(BASE_DIR), str(RESUME_DIR), str(JD_DIR), str(VENDOR_SRC_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
@@ -71,6 +76,9 @@ from services.outlook_resume_automation.router import (
     configure_outlook_service,
     router as outlook_router,
 )
+
+# --- Vendor sourcing automation service (mounted at /v1/vendor) ---
+from services.vendor_automation.api_server import app as vendor_app
 
 configure_outlook_service(parse_resume_buffer)
 
@@ -188,6 +196,10 @@ def health():
                 "enabled": get_outlook_settings().outlook_sync_enabled,
                 "parserMode": get_outlook_settings().resume_parser_mode,
                 "database": get_outlook_settings().mongodb_db_name,
+            },
+            "vendor_automation": {
+                "status": "ok",
+                "prefix": "/v1/vendor",
             },
         },
     }
@@ -350,10 +362,13 @@ app.include_router(outlook_router, dependencies=[Depends(verify_api_key)])
 # Final ATS scoring engine
 app.include_router(final_ats_router, tags=["Final ATS"], dependencies=jd_deps)
 
+# 5. Vendor sourcing automation (single port 8000, zero route collisions)
+app.mount("/v1/vendor", vendor_app)
+
 
 if __name__ == "__main__":
     import uvicorn
 
-    port = int(os.environ.get("PORT", "8000"))
+    port = int(os.environ.get("PYTHON_API_PORT", os.environ.get("PORT", "8000")))
     host = os.environ.get("HOST", "127.0.0.1")
     uvicorn.run("main:app", host=host, port=port, workers=1)

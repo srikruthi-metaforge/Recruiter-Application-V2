@@ -18,7 +18,10 @@ SRC_DIR = ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-load_dotenv(ROOT / ".env")
+_REPO_ENV = ROOT.parents[2] / ".env" if len(ROOT.parents) >= 3 else ROOT.parent / ".env"
+if _REPO_ENV.exists():
+    load_dotenv(_REPO_ENV, override=False)
+load_dotenv(ROOT / ".env", override=False)
 
 from pymongo.database import Database  # noqa: E402
 

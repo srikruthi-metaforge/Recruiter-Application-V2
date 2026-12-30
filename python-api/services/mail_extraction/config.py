@@ -9,7 +9,9 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_ROOT = Path(__file__).resolve().parent / "pipeline"
 REPO_ROOT = ROOT.parent
-load_dotenv(ROOT / ".env")
+if (REPO_ROOT / ".env").exists():
+    load_dotenv(REPO_ROOT / ".env", override=False)
+load_dotenv(ROOT / ".env", override=False)
 
 
 def _env(name: str, default: str = "") -> str:
