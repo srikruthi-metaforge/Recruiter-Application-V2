@@ -229,11 +229,10 @@ function ParsedCandidateDetailModal({
                 <button
                   type="button"
                   onClick={() => setUnmasked(v => !v)}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    unmasked
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${unmasked
                       ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-2xs'
                       : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   {unmasked ? (
                     <>
@@ -776,9 +775,8 @@ export function OutlookResumeAutomationReportTab() {
                   return (
                     <tr
                       key={row.recruiterId}
-                      className={`transition-colors ${
-                        isSelected ? 'bg-[#F8F5FF]/70' : 'hover:bg-slate-50/70'
-                      }`}
+                      className={`transition-colors ${isSelected ? 'bg-[#F8F5FF]/70' : 'hover:bg-slate-50/70'
+                        }`}
                     >
                       <td className="px-6 py-3.5">
                         <div className="font-extrabold text-slate-900">{row.name}</div>
@@ -815,11 +813,10 @@ export function OutlookResumeAutomationReportTab() {
                         <button
                           type="button"
                           onClick={() => setSelectedRecruiterId(row.recruiterId)}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                            isSelected
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${isSelected
                               ? 'bg-[#6B3BF6] text-white shadow-sm'
                               : 'bg-[#F3EFFE] text-[#6B3BF6] hover:bg-[#E7DFFD]'
-                          }`}
+                            }`}
                         >
                           View details
                         </button>
@@ -899,11 +896,10 @@ export function OutlookResumeAutomationReportTab() {
                     </td>
                     <td className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
-                          item.folder === 'Junk'
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${item.folder === 'Junk'
                             ? 'bg-purple-50 text-purple-700 border border-purple-200/80'
                             : 'bg-[#EEF2FF] text-[#5B51D8] border border-[#C7D2FE]/80'
-                        }`}
+                          }`}
                       >
                         {item.folder}
                       </span>

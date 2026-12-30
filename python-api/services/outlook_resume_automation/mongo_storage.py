@@ -868,7 +868,7 @@ class MongoOutlookUnitOfWork:
         domain_suffix = f"@{allowed_domain.strip().lower().lstrip('@')}"
         cursor = self.db["users"].find(
             {
-                "role": "recruiter",
+                "role": {"$in": ["recruiter", "lead"]},
                 "active": True,
                 "deletedAt": None,
             },
