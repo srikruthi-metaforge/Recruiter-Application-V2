@@ -61,7 +61,7 @@ export class InterviewsController {
 
   /** POST /api/v1/interviews */
   @Post()
-  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'devteam')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager', 'devteam')
   @RequirePermission('int_schedule')
   async create(@Body() dto: CreateInterviewDto, @Req() req: any) {
     return this.interviewsService.create(dto, req.user);
@@ -80,7 +80,7 @@ export class InterviewsController {
 
   /** PUT /api/v1/interviews/:id/feedback */
   @Put(':id/feedback')
-  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'devteam', 'client')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager', 'devteam', 'client')
   @RequirePermission('int_feedback')
   @HttpCode(HttpStatus.OK)
   async submitFeedback(

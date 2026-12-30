@@ -39,6 +39,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
       'rep_view_exec', 'rep_view_recruiter', 'rep_export_csv',
       'user_manage', 'role_manage', 'activity_logs',
       'analytics_view_company',
+      'vendor_manage', 'vendor_dispatch', 'vendor_review',
     ],
   },
   admin: {
@@ -49,6 +50,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
       'sub_create', 'sub_view_all', 'sub_reassign', 'sub_move_stage',
       'int_schedule', 'int_join_links', 'int_feedback', 'int_cancel',
       'rep_view_exec', 'rep_view_recruiter', 'user_manage',
+      'vendor_manage', 'vendor_dispatch', 'vendor_review',
     ],
   },
   lead: {
@@ -81,9 +83,15 @@ const DEFAULT_ROLE_PERMISSIONS = {
       'user_manage', 'role_manage', 'activity_logs',
     ],
   },
-  client: {
-    roleName: 'Client',
-    permissions: ['req_view_my', 'sub_view_client', 'int_feedback'],
+  recruiter_manager: {
+    roleName: 'Recruiter Manager',
+    permissions: [
+      'req_view_all', 'req_create', 'req_edit', 'req_assign',
+      'cand_search', 'cand_add',
+      'sub_create', 'sub_move_stage',
+      'int_schedule', 'int_join_links', 'int_feedback',
+      'vendor_manage', 'vendor_dispatch', 'vendor_review',
+    ],
   },
 };
 
@@ -91,9 +99,9 @@ const USERS = [
   { role: 'superadmin', userId: 'USR-SA-001', name: 'Super Admin', email: 'superadmin@metaforge.local', password: 'SuperAdmin@2026' },
   { role: 'admin', userId: 'USR-AD-001', name: 'Admin User', email: 'admin@metaforge.local', password: 'Admin@2026' },
   { role: 'lead', userId: 'USR-LD-001', name: 'Team Lead', email: 'lead@metaforge.local', password: 'Lead@2026' },
+  { role: 'recruiter_manager', userId: 'USR-RM-001', name: 'Recruiter Manager', email: 'recruitermanager@metaforge.local', password: 'RecruiterManager@2026' },
   { role: 'recruiter', userId: 'USR-RC-001', name: 'Recruiter User', email: 'recruiter@metaforge.local', password: 'Recruiter@2026' },
   { role: 'devteam', userId: 'USR-DV-001', name: 'Dev Team', email: 'devteam@metaforge.local', password: 'DevTeam@2026' },
-  { role: 'client', userId: 'USR-CL-001', name: 'Client User', email: 'client@metaforge.local', password: 'Client@2026' },
 ];
 
 (async () => {
@@ -114,6 +122,10 @@ const USERS = [
     org = await db.collection('organizations').findOne({ _id: inserted.insertedId });
   }
   const orgId = org._id;
+
+  // Remove legacy client role & user from this org
+  await db.collection('roles_permissions').deleteOne({ orgId, roleCode: 'client' });
+  await db.collection('users').deleteMany({ orgId, role: 'client' });
 
   for (const [roleCode, val] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
     await db.collection('roles_permissions').updateOne(

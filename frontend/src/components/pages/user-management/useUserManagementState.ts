@@ -49,7 +49,7 @@ export function useUserManagementState(
   const [sendEmailNotify, setSendEmailNotify] = useState(true)
 
   // Assign Role & Adjust Client State
-  const [targetRole, setTargetRole] = useState<'Super Admin' | 'Admin' | 'Team Lead' | 'Recruiter' | 'Client Reviewer' | 'Dev Team'>('Recruiter')
+  const [targetRole, setTargetRole] = useState<'Super Admin' | 'Admin' | 'Team Lead' | 'Recruiter Manager' | 'Recruiter' | 'Dev Team'>('Recruiter')
   const [targetClient, setTargetClient] = useState<string>('')
   const [reassignReason, setReassignReason] = useState('')
   const [adjustClientUser, setAdjustClientUser] = useState<UserAccountData | null>(null)

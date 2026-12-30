@@ -1406,6 +1406,146 @@ def extract_client_jd_id_from_text(subject: str = "", body: str = "", client: st
     return None
 
 
+_DOWNSTREAM_REQ_HDR_LINE_RE = re.compile(
+    r"^\s*(?:req(?:uest)?[\s\-]*id\s*:\s*\|?\s*)?(\d{5,8}-\d{1,2}|RQ\d{5,8})(?:\s*\|\s*\1)?\s*$",
+    re.I,
+)
+_REQ_ID_LABEL_ONLY_RE = re.compile(r"^\s*req(?:uest)?[\s\-]*id\s*:\s*\|?\s*$", re.I)
+_DOWNSTREAM_STOP_RE = re.compile(
+    r"^\s*(?:thanks\s*(?:&|and)?\s*regards|best\s*regards|warm\s*regards|regards|sincerely|from\s*:|sent\s*:|to\s*:|subject\s*:)[,:]?",
+    re.I,
+)
+
+
+def _clean_mojibake(text: str) -> str:
+    """Strip common UTF-8/Latin-1 NBSP mojibake artifacts ('Â', '\\xa0') generically."""
+    if not text:
+        return ""
+    t = text.replace("\xa0", " ")
+    # Replace standalone 'Â' (from mis-decoded NBSP 0xC2 0xA0) without touching real accented words
+    t = re.sub(r"(?:(?<=^)|(?<=\s))Â+(?=\s|$|[.,;:])", " ", t)
+    t = re.sub(r"Â\s+", " ", t)
+    return re.sub(r"[ \t]{2,}", " ", t)
+
+
+def _extract_downstream_block_for_req(body: str, req_id: str) -> str:
+    """
+    Generically locate and isolate a requirement's OWN downstream JD block by matching
+    its Request-ID / Req ID header across all common layouts:
+      - 'Request-ID: <id>' / 'Request-ID: | <id>'
+      - 'Request-ID:\\n<id>' / 'Request-ID:\\n\\n<id>'
+      - 'Req ID: <id>' / '<id> | <id>'
+      - standalone '<id>' line followed by JD/grade text
+    Never falls back to the full multi-requirement email body.
+    """
+    if not body or not req_id:
+        return ""
+    lines = _clean_mojibake(body).splitlines()
+    starts: list[tuple[int, int, str]] = []  # (header_start_idx, body_start_idx, id)
+    i = 0
+    while i < len(lines):
+        line = lines[i].strip()
+        if not line:
+            i += 1
+            continue
+        # Skip pipe-delimited summary table rows (3+ columns like 'ID | Open | Date | ...')
+        if line.count("|") >= 2:
+            i += 1
+            continue
+        # Two-line header: 'Request-ID:' followed by optional blank line(s) then '<id>'
+        if _REQ_ID_LABEL_ONLY_RE.match(line):
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines):
+                m_id = re.match(r"^\s*\|?\s*(\d{5,8}-\d{1,2}|RQ\d{5,8})\s*$", lines[j].strip(), re.I)
+                if m_id:
+                    starts.append((i, j + 1, m_id.group(1)))
+                    i = j + 1
+                    continue
+        m_hdr = _DOWNSTREAM_REQ_HDR_LINE_RE.match(line)
+        if m_hdr:
+            starts.append((i, i + 1, m_hdr.group(1)))
+        i += 1
+
+    target = req_id.strip().lower()
+    # Prefer the LAST occurrence (downstream JD section appears after any summary table)
+    match_idx = -1
+    for s_idx, (_, _, rid) in enumerate(starts):
+        if rid.lower() == target:
+            match_idx = s_idx
+    if match_idx < 0:
+        return ""
+
+    _, body_start, _ = starts[match_idx]
+    end_idx = starts[match_idx + 1][0] if match_idx + 1 < len(starts) else len(lines)
+    out: list[str] = []
+    for ln in lines[body_start:end_idx]:
+        if _DOWNSTREAM_STOP_RE.match(ln):
+            break
+        out.append(ln)
+    return "\n".join(out).strip()
+
+
+def _extract_block_metadata(block: str) -> dict[str, Any]:
+    """Generically extract experience, work_mode, qualification, domain, comments from ONE req block."""
+    if not block:
+        return {}
+    clean = _clean_mojibake(block)
+    meta: dict[str, Any] = {}
+
+    # Split Comments for Suppliers from main JD body
+    m_cfs = re.search(r"(?is)\bcomments\s+for\s+suppliers?\s*:\s*\|?\s*(.+)$", clean)
+    comments = m_cfs.group(1).strip() if m_cfs else ""
+    jd_only = clean[: m_cfs.start()].strip() if m_cfs else clean
+    if comments:
+        meta["comments_for_suppliers"] = comments
+
+    # Work mode strictly from THIS block (never the full multi-req email)
+    m_wm = re.search(
+        r"(?i)(?:hybrid\s+or\s+rto\s+role|work\s*mode|work\s*model|mode\s*of\s*work)\s*[:\-–—|]\s*([^\r\n•·]+)",
+        jd_only,
+    )
+    if m_wm:
+        raw_wm = m_wm.group(1).strip()
+        if re.search(r"\b(?:rto|on[\s\-]?site|wfo|client\s+site)\b", raw_wm, re.I):
+            meta["work_mode_raw"] = raw_wm
+            meta["work_mode_norm"] = "On-site"
+        elif re.search(r"\bhybrid\b", raw_wm, re.I):
+            meta["work_mode_raw"] = raw_wm
+            meta["work_mode_norm"] = "Hybrid"
+        elif re.search(r"\b(?:remote|wfh)\b", raw_wm, re.I):
+            meta["work_mode_raw"] = raw_wm
+            meta["work_mode_norm"] = "Remote"
+
+    # Experience strictly from THIS block (check explicit Experience:, Relevant exp-, and 'minimum X years')
+    m_rel = re.search(
+        r"(?i)\brelevant\s+exp(?:erience)?\s*[:\-–—]\s*(\d+(?:\.\d+)?(?:\s*(?:-|to|–)\s*\d+(?:\.\d+)?)?\s*\+?\s*(?:years?|yrs)?)",
+        comments or jd_only,
+    )
+    if m_rel:
+        meta["relevant_experience"] = m_rel.group(1).strip()
+
+    m_exp = re.search(
+        r"(?i)(?:\bexperience\s*[:\-–—]\s*|\bminimum\s+)(\d+(?:\.\d+)?(?:\s*(?:-|to|–)\s*\d+(?:\.\d+)?)?\s*\+?\s*(?:years?|yrs))",
+        jd_only,
+    )
+    if m_exp:
+        meta["experience"] = m_exp.group(1).strip()
+    elif m_rel:
+        meta["experience"] = m_rel.group(1).strip()
+
+    # Qualification / Domain
+    m_qual = re.search(r"(?i)\b(?:educational\s+)?qualifications?\s*:\s*([^\r\n]+)", jd_only)
+    if m_qual:
+        meta["qualification"] = m_qual.group(1).strip()
+    m_dom = re.search(r"(?i)\bpreferred\s+domain\s*:\s*([^\r\n]+)", jd_only)
+    if m_dom:
+        meta["domain"] = m_dom.group(1).strip()
+
+    return meta
+
+
 def associate_downstream_skills_for_req(body: str, req_id: str, client_name: str | None = None) -> tuple[list[str], list[str]]:
     """
     For multi-demand/table emails, associate each Req ID with its own downstream
@@ -1415,39 +1555,38 @@ def associate_downstream_skills_for_req(body: str, req_id: str, client_name: str
     if not body or not req_id:
         return [], []
 
-    # 1. Locate downstream section starting at Req ID
-    pat = rf"(?:Req\s*ID\s*[:\-–]?\s*{re.escape(req_id)}|{re.escape(req_id)}\s*[\r\n]+\s*(?:Job\s+Description|\d{{1,2}}\s+[A-Z0-9]+))"
-    matches = list(re.finditer(pat, body, re.IGNORECASE))
-    if not matches:
-        occs = [m.start() for m in re.finditer(re.escape(req_id), body)]
-        if len(occs) > 1:
-            start_pos = occs[-1]
-            end_match = start_pos + len(req_id)
-        else:
-            return [], []
-    else:
-        m = matches[-1]
-        start_pos = m.start()
-        end_match = m.end()
+    block = _extract_downstream_block_for_req(body, req_id)
+    if not block:
+        return [], []
 
-    sub = body[end_match:]
-    m_next = re.search(
-        r"(?:Req\s*ID\s*[:\-–]?\s*\d{5,7}-\d{1,2}|\b\d{5,7}-\d{1,2}\b\s*[\r\n]+\s*(?:Job\s+Description|\d{1,2}\s+[A-Z0-9]+)|(?:From|Sent|To|Subject)\s*:|Thanks\s*&|Best\s*Regards)",
-        sub,
-        re.IGNORECASE,
+    clean_block = re.sub(
+        r"(?i)(Job\s+Summary:|Summary:|Roles?\s*&\s*Responsibilities:|Key\s+Responsibilities:|"
+        r"Primary\s+Skills?:?|Preferred\s+Domain:|Role\s+Type:|Experience\s*:|"
+        r"Required\s+Skills:|Preferred\s+Qualifications:|Good\s+to\s+have:|Skill\s+Requirements?:|"
+        r"Qualifications?:|Additional\s+Information:|Comments\s+for\s+Suppliers?:?)",
+        r"\n\1",
+        block,
     )
-    if m_next:
-        block = body[start_pos : end_match + m_next.start()]
-    else:
-        block = body[start_pos:]
-
-    clean_block = block
-    m_stop = re.search(r"(?i)(?:Additional\s*Information|Comments\s*for\s*Suppliers|Thanks\s*&|Best\s*Regards)", clean_block)
+    m_stop = re.search(r"(?i)(?:Additional\s*Information|Comments\s*for\s*Suppliers|Thanks\s*(?:&|and)|Best\s*Regards)", clean_block)
     if m_stop:
-        clean_block = clean_block[:m_stop.start()]
+        clean_block = clean_block[: m_stop.start()]
 
     mand_list: list[str] = []
     sec_list: list[str] = []
+
+    # Check 0: Inline 'Primary Skill:' / 'Mandatory skills:' header (before Professional & Technical Skills)
+    m_inline_mand = re.search(
+        r"(?i)\b(?:primary\s+skills?|mandatory\s+skills?)\s*[:\-–—]?\s*([^\r\n•·]+)",
+        clean_block,
+    )
+    if m_inline_mand:
+        val = m_inline_mand.group(1).strip().strip("•·-–—: ")
+        # Ignore paragraph-long narrative lines right after 'Mandatory skills' header
+        if val and len(val) <= 90 and not re.search(r"(?i)^(?:experienced\s+\w+\s+with|role\s+type|preferred\s+domain)", val):
+            for part in re.split(r"\s*,\s*(?![^(]*\))", val):
+                p = part.strip().rstrip(".;,!?:\t -–—")
+                if p and len(p) >= 2 and p not in mand_list:
+                    mand_list.append(p)
 
     # Check 1: Multi-bullet Must Have Skills / Good To Have Skills (e.g. R02)
     m_must_sec = re.search(
@@ -1455,7 +1594,7 @@ def associate_downstream_skills_for_req(body: str, req_id: str, client_name: str
         clean_block,
     )
     m_good_sec = re.search(
-        r"(?is)(?:^|\n)\s*(?:Good\s*To\s*Have\s*(?:Skills?)?|Preferred\s*Skills?)\s*[:\-]??\s*\n\s*(.+?)(?=(?:(?:^|\n)\s*(?:Must|Technical|Roles|Additional))|\Z)",
+        r"(?is)(?:^|\n)\s*(?:Good\s*To\s*Have\s*(?:Skills?)?|Preferred\s*Skills?|Skill\s*Requirements?)\s*[:\-]??\s*\n?\s*(.+?)(?=(?:(?:^|\n)\s*(?:Must|Technical|Roles|Additional|Experience|Qualifications))|\Z)",
         clean_block,
     )
 
@@ -1702,12 +1841,15 @@ def extract_req_id_table_requirements(
                             tbl_jt = title_val or (None if is_strict_field_mapping() else f"{cfg.display_name} Requirement")
                             tbl_prio = None if is_strict_field_mapping() else ("HIGH" if norm_stat == "open" else "LOW")
                             mand_sk, soft_sk = associate_downstream_skills_for_req(body, clean_id, cfg.display_name if cfg else None)
+                            req_block = _extract_downstream_block_for_req(body, clean_id)
+                            blk_meta = _extract_block_metadata(req_block)
+                            if not exp_val and blk_meta.get("experience"):
+                                exp_val = blk_meta["experience"]
                             from two_way_verifier import parse_experience_digits, parse_work_mode
                             t_exp_min, t_exp_max = parse_experience_digits(exp_val) if exp_val else (None, None)
-                            m_wm_down = re.search(r"(?im)^\s*(?:[-*•]\s*)?(?:work\s*mode|work\s*model|mode\s*of\s*work)\s*[:\-–—|]\s*([^\r\n]+)", body)
-                            if not wm_val and m_wm_down:
-                                wm_val = m_wm_down.group(1).strip()
-                            t_norm_wm, t_raw_wm = parse_work_mode(wm_val) if wm_val else (None, None)
+                            if not wm_val and blk_meta.get("work_mode_raw"):
+                                wm_val = blk_meta["work_mode_raw"]
+                            t_norm_wm, t_raw_wm = parse_work_mode(wm_val) if wm_val else (blk_meta.get("work_mode_norm"), blk_meta.get("work_mode_raw"))
                             tbl_item = RequirementItem(
                                 req_id=clean_id,
                                 raw_status=raw_stat,
@@ -1973,11 +2115,14 @@ def extract_req_id_table_requirements(
                 tl_jt = title_val or (None if is_strict_field_mapping() else (f"{cfg.display_name} Requirement" if cfg and cfg.display_name else None))
                 tl_prio = None if is_strict_field_mapping() else ("HIGH" if norm_stat == "open" else "LOW")
                 mand_sk, soft_sk = associate_downstream_skills_for_req(body, req_id, cfg.display_name if cfg else None)
+                req_block = _extract_downstream_block_for_req(body, req_id)
+                blk_meta = _extract_block_metadata(req_block)
+                if not exp_val and blk_meta.get("experience"):
+                    exp_val = blk_meta["experience"]
                 from two_way_verifier import parse_experience_digits, parse_work_mode
                 t_exp_min, t_exp_max = parse_experience_digits(exp_val) if exp_val else (None, None)
-                m_wm_down = re.search(r"(?im)^\s*(?:[-*•]\s*)?(?:work\s*mode|work\s*model|mode\s*of\s*work)\s*[:\-–—|]\s*([^\r\n]+)", body)
-                wm_val_clean = tbl_wm_val or (m_wm_down.group(1).strip() if m_wm_down else "")
-                t_norm_wm, t_raw_wm = parse_work_mode(wm_val_clean) if wm_val_clean else (None, None)
+                wm_val_clean = tbl_wm_val or blk_meta.get("work_mode_raw") or ""
+                t_norm_wm, t_raw_wm = parse_work_mode(wm_val_clean) if wm_val_clean else (blk_meta.get("work_mode_norm"), blk_meta.get("work_mode_raw"))
                 tl_item = RequirementItem(
                     req_id=req_id,
                     raw_status=raw_stat,

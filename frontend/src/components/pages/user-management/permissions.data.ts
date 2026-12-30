@@ -54,6 +54,14 @@ export const DEFAULT_MODULE_PERMISSIONS: PermissionGroup[] = [
       { key: 'activity_logs', label: 'Access Security Audit Trail', enabled: false },
     ],
   },
+  {
+    module: 'Vendor Sourcing',
+    permissions: [
+      { key: 'vendor_manage', label: 'Manage Partner Vendors', enabled: false },
+      { key: 'vendor_dispatch', label: 'Set Vendor Budget & Share Requirements', enabled: false },
+      { key: 'vendor_review', label: 'View Vendor Dispatches & Review Replies', enabled: false },
+    ],
+  },
 ]
 
 export const INITIAL_ROLES: EnterpriseRoleData[] = [
@@ -72,6 +80,7 @@ export const INITIAL_ROLES: EnterpriseRoleData[] = [
       int_schedule: true, int_join_links: true, int_feedback: true, int_cancel: true,
       rep_view_exec: true, rep_view_recruiter: true, rep_export_csv: true,
       user_manage: true, role_manage: true, activity_logs: true,
+      vendor_manage: true, vendor_dispatch: true, vendor_review: true,
     },
   },
   {
@@ -89,6 +98,7 @@ export const INITIAL_ROLES: EnterpriseRoleData[] = [
       int_schedule: true, int_join_links: true, int_feedback: true, int_cancel: true,
       rep_view_exec: true, rep_view_recruiter: true, rep_export_csv: false,
       user_manage: true, role_manage: false, activity_logs: false,
+      vendor_manage: true, vendor_dispatch: true, vendor_review: true,
     },
   },
   {
@@ -106,6 +116,25 @@ export const INITIAL_ROLES: EnterpriseRoleData[] = [
       int_schedule: true, int_join_links: true, int_feedback: true, int_cancel: true,
       rep_view_exec: false, rep_view_recruiter: true, rep_export_csv: false,
       user_manage: false, role_manage: false, activity_logs: false,
+      vendor_manage: false, vendor_dispatch: false, vendor_review: false,
+    },
+  },
+  {
+    id: 'role-rm',
+    name: 'Recruiter Manager',
+    code: 'recruiter_manager',
+    description: 'Recruiting workflow plus viewing/assigning requirements and full Vendor Sourcing access.',
+    userCount: 0,
+    isSystem: true,
+    lastUpdated: '—',
+    permissions: {
+      req_view_all: true, req_create: true, req_edit: true, req_assign: true, req_delete: false,
+      cand_search: true, cand_add: true, cand_export: false, cand_delete: false,
+      sub_create: true, sub_view_all: false, sub_reassign: false, sub_move_stage: true,
+      int_schedule: true, int_join_links: true, int_feedback: true, int_cancel: false,
+      rep_view_exec: false, rep_view_recruiter: false, rep_export_csv: false,
+      user_manage: false, role_manage: false, activity_logs: false,
+      vendor_manage: true, vendor_dispatch: true, vendor_review: true,
     },
   },
   {
@@ -123,6 +152,7 @@ export const INITIAL_ROLES: EnterpriseRoleData[] = [
       int_schedule: true, int_join_links: true, int_feedback: true, int_cancel: false,
       rep_view_exec: false, rep_view_recruiter: false, rep_export_csv: false,
       user_manage: false, role_manage: false, activity_logs: false,
+      vendor_manage: false, vendor_dispatch: false, vendor_review: false,
     },
   },
 ]

@@ -23,7 +23,7 @@ export class User {
   @Prop({ required: true })
   passwordHash: string;
 
-  @Prop({ required: true, enum: ['superadmin', 'admin', 'lead', 'recruiter', 'devteam', 'client'], default: 'recruiter' })
+  @Prop({ required: true, enum: ['superadmin', 'admin', 'lead', 'recruiter_manager', 'recruiter', 'devteam', 'client'], default: 'recruiter' })
   role: string;
 
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Team', default: null })

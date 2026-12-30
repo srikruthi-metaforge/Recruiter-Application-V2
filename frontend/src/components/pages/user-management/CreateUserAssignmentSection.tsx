@@ -22,6 +22,7 @@ export function CreateUserAssignmentSection({
                   className="w-full px-3.5 py-2.5 bg-purple-50/70 border border-purple-200 rounded-xl text-xs font-bold text-[#6B3BF6] focus:outline-none cursor-pointer"
                 >
                   <option value="Recruiter">Recruiter (Sourcing & Pipeline Access)</option>
+                  <option value="Recruiter Manager">Recruiter Manager (Recruiting + Vendor Sourcing)</option>
                   <option value="Team Lead">Team Lead (Team Supervision Access)</option>
                   <option value="Admin">Admin (Full Operational Control)</option>
                   <option value="Super Admin">Super Admin (System Governance)</option>

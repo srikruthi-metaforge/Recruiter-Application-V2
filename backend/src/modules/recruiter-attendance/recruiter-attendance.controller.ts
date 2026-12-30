@@ -30,7 +30,7 @@ export class RecruiterAttendanceController {
    * Retrieve paginated recruiter login/logout history with date and criteria filters
    */
   @Get('history')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   async getLoginHistory(@Query() query: QueryLoginHistoryDto): Promise<PaginatedLoginHistoryResult> {
     return this.attendanceService.getLoginHistory(query);
   }
@@ -40,7 +40,7 @@ export class RecruiterAttendanceController {
    * Get current working day attendance snapshot for active recruiters
    */
   @Get('today')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   async getTodayAttendance(@Query('date') date?: string) {
     const data = await this.attendanceService.getTodayAttendance(date);
     return {

@@ -12,6 +12,8 @@ import { ReqDetailPipeline } from './ReqDetailPipeline'
 import { ReqDetailInterviewsOffers } from './ReqDetailInterviewsOffers'
 import { ReqDetailActivity } from './ReqDetailActivity'
 import { ReqDetailModals } from './ReqDetailModals'
+import { ReqDetailVendorTabs } from './ReqDetailVendorTabs'
+import { ShareToVendorModal } from './ShareToVendorModal'
 
 export function RequirementDetailOverview(props: RequirementDetailOverviewProps) {
   const vm = useRequirementDetailOverview(props)
@@ -45,7 +47,18 @@ export function RequirementDetailOverview(props: RequirementDetailOverviewProps)
       <ReqDetailPipeline vm={vm} />
       <ReqDetailInterviewsOffers vm={vm} />
       <ReqDetailActivity vm={vm} />
+      {vm.canUseVendors && <ReqDetailVendorTabs vm={vm} />}
       <ReqDetailModals vm={vm} />
+      {vm.canVendorDispatch && (
+        <ShareToVendorModal
+          isOpen={vm.isShareVendorModalOpen}
+          onClose={() => vm.setIsShareVendorModalOpen(false)}
+          reqKey={vm.vendorReqKey}
+          reqTitle={vm.requirement.title}
+          onDispatched={() => void vm.reloadVendorSummary()}
+          showToast={vm.showToast}
+        />
+      )}
     </div>
   )
 }

@@ -2,7 +2,8 @@ import type { RequirementDetailOverviewProps } from './preamble'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import React from 'react'
 import { workspaceService, submissionsService } from '../../../services/workspace.service'
-import { getSessionUser } from '../../../store/session'
+import { vendorsService, VendorSummary } from '../../../services/vendors.service'
+import { getSessionUser, hasPermission } from '../../../store/session'
 import { mapBackendSubmission, ScreenshotSubmission } from '../submissions/preamble'
 import { apiErrorMessage } from '../../../services/candidatePayload'
 import {
@@ -66,11 +67,79 @@ export function useRequirementDetailOverviewState(props: RequirementDetailOvervi
   const normalizedRole = (role || '').toLowerCase()
   const isRecruiter = normalizedRole === 'recruiter'
   const isSuperAdminOrAdmin = normalizedRole === 'superadmin' || normalizedRole === 'admin' || normalizedRole === 'devteam'
-  const availableTabs = isSuperAdminOrAdmin
-    ? (['Overview', 'Pipeline', 'Interviews', 'Offers', 'Activity'] as const)
-    : (['Overview', 'Pipeline', 'Interviews', 'Offers'] as const)
+  const isVendorAllowedRole = normalizedRole === 'superadmin' || normalizedRole === 'recruiter_manager'
+  const canVendorManage = isVendorAllowedRole && hasPermission('vendor_manage')
+  const canVendorDispatch = isVendorAllowedRole && hasPermission('vendor_dispatch')
+  const canVendorReview = isVendorAllowedRole && hasPermission('vendor_review')
+  const canUseVendors = canVendorManage || canVendorDispatch || canVendorReview
 
-  const [activeTab, setActiveTab] = useState<'Overview' | 'Pipeline' | 'Interviews' | 'Offers' | 'Activity'>('Overview')
+  const availableTabs = [
+    'Overview',
+    'Pipeline',
+    'Interviews',
+    'Offers',
+    ...(isSuperAdminOrAdmin ? ['Activity'] : []),
+    ...(canUseVendors ? ['Sent to vendors', 'Vendor Replies'] : []),
+  ] as ReadonlyArray<'Overview' | 'Pipeline' | 'Interviews' | 'Offers' | 'Activity' | 'Sent to vendors' | 'Vendor Replies'>
+
+  const [activeTab, setActiveTab] = useState<'Overview' | 'Pipeline' | 'Interviews' | 'Offers' | 'Activity' | 'Sent to vendors' | 'Vendor Replies'>('Overview')
+  const [isShareVendorModalOpen, setIsShareVendorModalOpen] = useState(false)
+  const [vendorSummary, setVendorSummary] = useState<VendorSummary | null>(null)
+  const [vendorBudgetInput, setVendorBudgetInput] = useState('')
+  const [savingVendorBudget, setSavingVendorBudget] = useState(false)
+
+  const vendorReqKey = String(
+    (requirement as any)?._id || (requirement as any)?.reqCode || requirement?.id || '',
+  ).trim()
+
+  const reloadVendorSummary = async () => {
+    if (!canUseVendors || !vendorReqKey) return
+    try {
+      const data = await vendorsService.getSummary(vendorReqKey)
+      setVendorSummary(data)
+      setVendorBudgetInput(data?.vendorBudget || '')
+    } catch {
+      /* keep previous state if unavailable */
+    }
+  }
+
+  useEffect(() => {
+    if (!canUseVendors) return
+    void reloadVendorSummary()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUseVendors, vendorReqKey])
+
+  const handleSaveVendorBudget = async () => {
+    if (!canVendorDispatch || !vendorReqKey) return
+    const val = vendorBudgetInput.trim()
+    if (!val) {
+      showToast('Enter a vendor budget before saving.')
+      return
+    }
+    setSavingVendorBudget(true)
+    try {
+      const currency =
+        (requirement as any)?.budgetRange?.currency ||
+        (requirement.budget?.includes('$') ? 'USD' : requirement.budget?.includes('€') ? 'EUR' : 'INR')
+      const res = await vendorsService.saveBudget(vendorReqKey, val, currency)
+      setVendorSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              vendorBudget: res.vendorBudget,
+              vendorBudgetCurrency: res.vendorBudgetCurrency,
+              vendorBudgetModified: res.vendorBudgetModified ?? true,
+              vendorBudgetReason: res.vendorBudgetReason ?? null,
+            }
+          : prev,
+      )
+      showToast('Vendor budget saved.')
+    } catch (err) {
+      showToast(apiErrorMessage(err) || 'Failed to save vendor budget')
+    } finally {
+      setSavingVendorBudget(false)
+    }
+  }
   const [historyTabFilter, setHistoryTabFilter] = useState<'all' | 'submitted_lead' | 'submitted_client' | 'interview' | 'selected' | 'rejected'>('all')
   const [historySearchQuery, setHistorySearchQuery] = useState('')
   const [historyPage, setHistoryPage] = useState(1)
@@ -545,6 +614,21 @@ export function useRequirementDetailOverviewState(props: RequirementDetailOvervi
     isRecruiter,
     isSuperAdminOrAdmin,
     availableTabs,
+    canVendorManage,
+    canVendorDispatch,
+    canVendorReview,
+    canUseVendors,
+    vendorReqKey,
+    vendorSummary,
+    vendorBudgetModified: Boolean(vendorSummary?.vendorBudgetModified),
+    vendorBudgetReason: vendorSummary?.vendorBudgetReason || 'Modify and save the vendor budget first before forwarding.',
+    reloadVendorSummary,
+    vendorBudgetInput,
+    setVendorBudgetInput,
+    savingVendorBudget,
+    handleSaveVendorBudget,
+    isShareVendorModalOpen,
+    setIsShareVendorModalOpen,
     currentUserName,
     rawHistorySubmissions,
     reqSubmissions,

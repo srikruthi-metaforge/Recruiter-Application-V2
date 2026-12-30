@@ -50,7 +50,7 @@ export class RequirementsController {
 
   /** POST /api/v1/requirements/sync-emails */
   @Post('sync-emails')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @HttpCode(HttpStatus.OK)
   async syncEmails(@Body() body: { limit?: number }, @Req() req: any) {
     return this.requirementsService.syncEmails(body?.limit || 25);
@@ -115,7 +115,7 @@ export class RequirementsController {
 
   /** POST /api/v1/requirements/:id/request-client-submit */
   @Post(':id/request-client-submit')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @HttpCode(HttpStatus.OK)
   async requestClientSubmit(
     @Param('id') id: string,
@@ -140,7 +140,7 @@ export class RequirementsController {
   /** POST /api/v1/requirements */
   @Post()
   // Align with Create Job Demand portal: lead/admin/recruiter/dev can create; list stays org-wide.
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @RequirePermission('req_create')
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() dto: CreateRequirementDto, @Req() req: any) {
@@ -149,7 +149,7 @@ export class RequirementsController {
 
   /** PUT /api/v1/requirements/:id */
   @Put(':id')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @RequirePermission('req_edit')
   async update(
     @Param('id') id: string,
@@ -161,7 +161,7 @@ export class RequirementsController {
 
   /** POST /api/v1/requirements/:id/assign */
   @Post(':id/assign')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @RequirePermission('req_assign')
   @HttpCode(HttpStatus.OK)
   async assign(
@@ -174,7 +174,7 @@ export class RequirementsController {
 
   /** POST /api/v1/requirements/:id/revoke */
   @Post(':id/revoke')
-  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'devteam', 'recruiter', 'recruiter_manager')
   @RequirePermission('req_assign')
   @HttpCode(HttpStatus.OK)
   async revoke(

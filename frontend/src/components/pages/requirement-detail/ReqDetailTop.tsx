@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Pencil, Briefcase, Calendar, Eye, User, UserPlus, RotateCcw, Mail } from 'lucide-react'
+import { Pencil, Briefcase, Calendar, Eye, User, UserPlus, RotateCcw, Mail, Send } from 'lucide-react'
 import { RequirementDetailVm } from './useRequirementDetailOverview'
 import { OriginalRequirementModal } from '../../modals/OriginalRequirementModal'
 import { BackButton } from '../../ui/BackButton'
@@ -17,6 +17,10 @@ export function ReqDetailTop({ vm }: { vm: RequirementDetailVm }) {
     isUnassigned,
     canWork,
     isAssignedToMe,
+    canVendorDispatch,
+    vendorBudgetModified,
+    vendorBudgetReason,
+    setIsShareVendorModalOpen,
     showToast,
   } = vm
   const [isOriginalOpen, setIsOriginalOpen] = useState(false)
@@ -134,6 +138,33 @@ export function ReqDetailTop({ vm }: { vm: RequirementDetailVm }) {
             >
               <Pencil className="w-3.5 h-3.5 text-gray-500" />
               <span>Edit Requirement</span>
+            </button>
+          )}
+
+          {canVendorDispatch && (
+            <button
+              type="button"
+              disabled={!vendorBudgetModified}
+              onClick={() => {
+                if (!vendorBudgetModified) {
+                  showToast(vendorBudgetReason)
+                  return
+                }
+                setIsShareVendorModalOpen(true)
+              }}
+              title={
+                vendorBudgetModified
+                  ? 'Share this requirement with partner vendors'
+                  : vendorBudgetReason
+              }
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs ${
+                vendorBudgetModified
+                  ? 'bg-teal-700 hover:bg-teal-800 text-white cursor-pointer'
+                  : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+              }`}
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Share to Vendor</span>
             </button>
           )}
         </div>
