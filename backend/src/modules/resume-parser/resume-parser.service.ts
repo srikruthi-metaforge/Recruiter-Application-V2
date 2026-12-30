@@ -61,7 +61,7 @@ export class ResumeParserService implements OnModuleInit {
   private ensureConfigured(): string {
     if (!this.resumeParserApiUrl) {
       throw new ServiceUnavailableException(
-        'RESUME_PARSER_API_URL is not configured. Start resume-parser-fastapi and set RESUME_PARSER_API_URL in backend/.env.',
+        'RESUME_PARSER_API_URL is not configured. Start python-api and set RESUME_PARSER_API_URL in backend/.env.',
       );
     }
     return this.resumeParserApiUrl;
@@ -84,7 +84,7 @@ export class ResumeParserService implements OnModuleInit {
     }
     return {
       status: 'ok',
-      mode: 'resume-parser-fastapi',
+      mode: 'python-api',
       parserApiUrl: this.resumeParserApiUrl,
       aiParserAvailable: true,
       aiSuspendedNotice: null,

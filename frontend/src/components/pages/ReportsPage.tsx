@@ -38,6 +38,7 @@ import {
   Layers,
   Crown,
   Plus,
+  Mail,
 } from 'lucide-react'
 import { Role, Requirement, Submission, Interview, Recruiter, Candidate } from '../../types'
 import { PaginationFooter } from '../ui/PaginationFooter'
@@ -52,6 +53,7 @@ import {
 import { SubmissionsPage } from './SubmissionsPage'
 import { RecruiterIndividualAnalyticsPage } from './recruiter-individual-analytics'
 import { InterviewTrackingPage } from './InterviewTrackingPage'
+import { OutlookResumeAutomationReportTab } from './OutlookResumeAutomationReportTab'
 import { RequirementDetailOverview } from './RequirementDetailOverview'
 import { canonicalizeClientName } from '../../utils/canonicalClientName'
 import { BackButton } from '../ui/BackButton'
@@ -367,7 +369,7 @@ export interface ReportsPageProps {
   role?: Role
   initialMainTab?: 'performance' | 'history' | 'audit' | 'client_performance' | 'individual_analytics'
   /** `history` / `performance` are legacy aliases → Individual Analytics (History UI removed). */
-  initialReportsTab?: 'reports' | 'submissions' | 'interviews'
+  initialReportsTab?: 'reports' | 'submissions' | 'interviews' | 'outlook_automation'
   requirements?: Requirement[]
   submissions?: Submission[]
   interviews?: Interview[]
@@ -756,7 +758,7 @@ export function ReportsPage({
   const meName = currentUserName || session?.name || ''
   const meEmail = currentUserEmail || session?.email || ''
   const meId = session?.id || (session as any)?.userId || ''
-  const [reportsTopTab, setReportsTopTab] = useState<'reports' | 'submissions' | 'interviews'>(initialReportsTab)
+  const [reportsTopTab, setReportsTopTab] = useState<'reports' | 'submissions' | 'interviews' | 'outlook_automation'>(initialReportsTab)
   const showBackToAnalytics = useReturnToReports()
   const RECRUITER_REQ_SUBMISSION_DASHBOARD_DATA = useMemo(() => buildReqSubmissionDashboard(requirements, submissions, recruiters), [requirements, submissions, recruiters])
   const recruitersPerformanceList = useMemo(
@@ -1665,10 +1667,27 @@ export function ReportsPage({
             <BarChart3 className="w-4 h-4" />
             <span>Reports & Analytics</span>
           </button>
+
+          {(role === 'superadmin' || role === 'admin') && (
+            <button
+              type="button"
+              onClick={() => setReportsTopTab('outlook_automation')}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer ${
+                reportsTopTab === 'outlook_automation'
+                  ? 'bg-[#6B3BF6] text-white shadow-md shadow-purple-500/20 scale-[1.02]'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900'
+              }`}
+            >
+              <Mail className="w-4 h-4" />
+              <span>Inbox/Junk Resume Automation</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {reportsTopTab === 'submissions' ? (
+      {reportsTopTab === 'outlook_automation' && (role === 'superadmin' || role === 'admin') ? (
+        <OutlookResumeAutomationReportTab />
+      ) : reportsTopTab === 'submissions' ? (
         <SubmissionsPage
           role={role}
           currentUserName={meName}

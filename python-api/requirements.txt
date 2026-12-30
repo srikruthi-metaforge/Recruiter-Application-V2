@@ -1,4 +1,4 @@
-# Unified Python API dependencies (Mail Extraction + Resume Parser + JD Parser)
+# Unified Python API dependencies (Mail Extraction + Resume Parser + JD Parser + Outlook Resume Automation)
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 pydantic>=2.10.0
@@ -18,3 +18,8 @@ regex>=2024.9.11
 numpy>=2.0.0
 python-dateutil>=2.9.0
 tzdata>=2024.1
+pymongo>=4.10.0
+msal>=1.31.0
+cryptography>=43.0.0
+puremagic>=1.27
+charset-normalizer>=3.3.0

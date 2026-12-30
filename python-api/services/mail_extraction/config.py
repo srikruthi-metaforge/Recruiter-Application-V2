@@ -35,15 +35,12 @@ settings = Settings()
 
 def resolve_mail_runtime() -> tuple[Path, Path, Path] | None:
     """
-    Locate scripts/sync_to_backend.py and a Python interpreter.
-    Prefers sibling Mail extraction under mail_extraction_fastapi/.
+    Locate scripts/sync_to_backend.py and a Python interpreter inside python-api.
     """
     candidates = [
         settings.mail_extraction_dir or None,
         str(PIPELINE_ROOT / "devloper" / "devloper"),
         str(PIPELINE_ROOT / "Auto_email_extraction"),
-        str(REPO_ROOT / "mail_extraction_fastapi" / "Mail extraction" / "devloper" / "devloper"),
-        str(REPO_ROOT / "mail_extraction_fastapi" / "Mail extraction" / "Auto_email_extraction"),
     ]
     for raw in candidates:
         if not raw:

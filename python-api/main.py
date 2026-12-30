@@ -4,6 +4,7 @@ Combines:
 1. Mail Extraction   -> POST /v1/mail/sync
 2. Resume Parser     -> POST /v1/resume/parse , POST /v1/resume/parse/bulk
 3. JD Parser         -> POST /api/analyze , POST /api/email/headers , POST /api/corrections , GET /api/feedback/stats
+4. Outlook Resume Automation -> POST /v1/outlook/sync-all , POST /v1/outlook/sync , POST /v1/outlook/mailboxes
 """
 
 from __future__ import annotations
@@ -60,6 +61,15 @@ from app.api.v1.email import router as jd_email_router
 from app.api.v1.feedback import router as jd_feedback_router
 from app.config import settings as jd_settings
 from app.db.session import async_engine
+
+# --- Outlook resume automation service ---
+from services.outlook_resume_automation.config import get_outlook_settings
+from services.outlook_resume_automation.router import (
+    configure_outlook_service,
+    router as outlook_router,
+)
+
+configure_outlook_service(parse_resume_buffer)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 _LOG = logging.getLogger("python_api")
@@ -134,6 +144,9 @@ def root():
             "resume_parse_bulk": "POST /v1/resume/parse/bulk",
             "jd_analyze": "POST /api/analyze",
             "jd_email_headers": "POST /api/email/headers",
+            "outlook_sync_all": "POST /v1/outlook/sync-all",
+            "outlook_sync": "POST /v1/outlook/sync",
+            "outlook_mailboxes": "POST /v1/outlook/mailboxes",
         },
     }
 
@@ -162,6 +175,12 @@ def health():
             "jd_parser": {
                 "status": "ok",
                 "geminiConfigured": bool((jd_settings.GEMINI_API_KEY or "").strip()),
+            },
+            "outlook_resume_automation": {
+                "status": "ok",
+                "enabled": get_outlook_settings().outlook_sync_enabled,
+                "parserMode": get_outlook_settings().resume_parser_mode,
+                "database": get_outlook_settings().mongodb_db_name,
             },
         },
     }
@@ -315,6 +334,11 @@ app.include_router(jd_analyze_router, tags=["JD Parser"], dependencies=jd_deps)
 app.include_router(jd_email_router, tags=["JD Parser"], dependencies=jd_deps)
 app.include_router(jd_corrections_router, tags=["JD Parser"], dependencies=jd_deps)
 app.include_router(jd_feedback_router, tags=["JD Parser"], dependencies=jd_deps)
+
+# ---------------------------------------------------------------------------
+# 4. Outlook Resume Automation
+# ---------------------------------------------------------------------------
+app.include_router(outlook_router, dependencies=[Depends(verify_api_key)])
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ export function LandingWorkflow({ vm }: { vm: LandingVm }) {
             backgroundSize: '36px 36px',
           }}
         />
-        <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="relative z-10 mx-auto max-w-[1440px] px-5 sm:px-8">
           <div className="max-w-2xl mb-12">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-blue-500/10 border border-blue-500/25 text-blue-300 text-[11px] font-mono font-bold uppercase tracking-wider mb-4">
               Lifecycle Governance
