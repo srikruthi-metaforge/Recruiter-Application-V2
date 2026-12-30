@@ -62,6 +62,9 @@ from app.api.v1.feedback import router as jd_feedback_router
 from app.config import settings as jd_settings
 from app.db.session import async_engine
 
+# --- Final-ATS engine ---
+from services.final_ats.routes import final_ats_health, router as final_ats_router
+
 # --- Outlook resume automation service ---
 from services.outlook_resume_automation.config import get_outlook_settings
 from services.outlook_resume_automation.router import (
@@ -106,6 +109,9 @@ class MailSyncBody(BaseModel):
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    from services.final_ats.semantic import local_model
+    if local_model() is None:
+        _LOG.warning("Final-ATS ONNX model unavailable. Check semantic status on score results.")
     yield
     await async_engine.dispose()
 
@@ -176,6 +182,7 @@ def health():
                 "status": "ok",
                 "geminiConfigured": bool((jd_settings.GEMINI_API_KEY or "").strip()),
             },
+            "final_ats": final_ats_health(),
             "outlook_resume_automation": {
                 "status": "ok",
                 "enabled": get_outlook_settings().outlook_sync_enabled,
@@ -339,6 +346,9 @@ app.include_router(jd_feedback_router, tags=["JD Parser"], dependencies=jd_deps)
 # 4. Outlook Resume Automation
 # ---------------------------------------------------------------------------
 app.include_router(outlook_router, dependencies=[Depends(verify_api_key)])
+
+# Final ATS scoring engine
+app.include_router(final_ats_router, tags=["Final ATS"], dependencies=jd_deps)
 
 
 if __name__ == "__main__":

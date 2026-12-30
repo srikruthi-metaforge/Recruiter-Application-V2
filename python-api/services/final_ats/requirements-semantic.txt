@@ -1,0 +1,4 @@
+# Optional local semantic matching for Final-ATS
+# Run python services/final_ats/setup_model.py after installing.
+onnxruntime>=1.20,<2
+tokenizers>=0.22,<2
