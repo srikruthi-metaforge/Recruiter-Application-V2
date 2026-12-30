@@ -113,7 +113,7 @@ function StatusBadge({ status, label }: { status: DetailRow['status']; label: st
     pending: 'bg-slate-100 text-slate-700 border border-slate-200/80',
   }
   return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${styles[status]}`}>
+    <span className={`inline-flex items-center whitespace-nowrap px-3 py-1 rounded-full text-xs font-bold ${styles[status]}`}>
       {label}
     </span>
   )
@@ -868,18 +868,19 @@ export function OutlookResumeAutomationReportTab() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider bg-slate-50/60">
-                <th className="px-6 py-3">Resume File</th>
-                <th className="px-4 py-3 text-center">Folder</th>
-                <th className="px-4 py-3">Received</th>
-                <th className="px-4 py-3 text-center">Status</th>
-                <th className="px-4 py-3">Reason</th>
-                <th className="px-6 py-3 text-center">Action</th>
+                <th className="px-4 py-3">Resume File</th>
+                <th className="px-3 py-3">Recruiter</th>
+                <th className="px-3 py-3 text-center">Folder</th>
+                <th className="px-3 py-3 whitespace-nowrap">Received</th>
+                <th className="px-3 py-3 text-center">Status</th>
+                <th className="px-3 py-3">Reason</th>
+                <th className="px-4 py-3 text-center whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {pagedDetails.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-400 font-medium">
+                  <td colSpan={7} className="px-6 py-8 text-center text-slate-400 font-medium">
                     No processed resume attachments yet
                     {selectedRecruiter ? ` for ${selectedRecruiter.name}` : ''}.
                   </td>
@@ -887,15 +888,18 @@ export function OutlookResumeAutomationReportTab() {
               ) : (
                 pagedDetails.map(item => (
                   <tr key={`${item.recruiterId}-${item.id}`} className="hover:bg-slate-50/70">
-                    <td className="px-6 py-3.5">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-2 font-bold text-slate-900">
                         <FileText className="w-4 h-4 text-[#6B3BF6] shrink-0" />
-                        <span className="truncate max-w-xs">{item.fileName}</span>
+                        <span className="truncate max-w-[190px]" title={item.fileName}>{item.fileName}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-center">
+                    <td className="px-3 py-3 font-bold text-slate-700 whitespace-nowrap">
+                      {item.recruiterName}
+                    </td>
+                    <td className="px-3 py-3 text-center">
                       <span
-                        className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
                           item.folder === 'Junk'
                             ? 'bg-purple-50 text-purple-700 border border-purple-200/80'
                             : 'bg-[#EEF2FF] text-[#5B51D8] border border-[#C7D2FE]/80'
@@ -904,23 +908,23 @@ export function OutlookResumeAutomationReportTab() {
                         {item.folder}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 font-medium text-slate-600 whitespace-nowrap">
+                    <td className="px-3 py-3 font-medium text-slate-600 whitespace-nowrap">
                       {formatReceivedDate(item.receivedAt)}
                     </td>
-                    <td className="px-4 py-3.5 text-center">
+                    <td className="px-3 py-3 text-center">
                       <StatusBadge status={item.status} label={item.statusLabel} />
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 font-medium max-w-md truncate" title={item.reason}>
+                    <td className="px-3 py-3 text-slate-600 font-medium max-w-[210px] truncate" title={item.reason}>
                       {item.reason}
                     </td>
-                    <td className="px-6 py-3.5 text-center">
+                    <td className="px-4 py-3 text-center">
                       <button
                         type="button"
                         onClick={() => setViewingRow(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F3EFFE] text-[#6B3BF6] hover:bg-[#6B3BF6] hover:text-white transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#F3EFFE] text-[#6B3BF6] hover:bg-[#6B3BF6] hover:text-white transition-all cursor-pointer whitespace-nowrap shrink-0"
                         title="View parsed candidate details"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <Eye className="w-3.5 h-3.5 shrink-0" />
                         <span>View</span>
                       </button>
                     </td>
