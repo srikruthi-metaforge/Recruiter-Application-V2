@@ -63,7 +63,7 @@ export class SubmissionsController {
 
   /** POST /api/v1/submissions */
   @Post()
-  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'devteam')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager', 'devteam')
   @RequirePermission('sub_create')
   async create(@Body() dto: CreateSubmissionDto, @Req() req: any) {
     return this.submissionsService.create(dto, req.user);
@@ -71,7 +71,7 @@ export class SubmissionsController {
 
   /** PUT /api/v1/submissions/:id/stage */
   @Put(':id/stage')
-  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'devteam')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager', 'devteam')
   @RequirePermission('sub_move_stage')
   async updateStage(
     @Param('id') id: string,

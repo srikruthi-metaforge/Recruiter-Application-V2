@@ -1,0 +1,26 @@
+export type JdExtractFormFields = {
+  jobTitle?: string;
+  clientLeadPoc?: string;
+  clientPoc?: string;
+  location?: string;
+  experience?: string;
+  experienceLevel?: string;
+  noticePeriod?: string;
+  skills?: string[];
+  technologies?: string[];
+  primarySkills?: string[];
+  secondarySkills?: string[];
+  primary_skills?: string[];
+  secondary_skills?: string[];
+  positions?: number;
+  employmentType?: 'Full-time' | 'Contract';
+  workMode?: string;
+  budget?: string;
+  budgetAmountInr?: number;
+  budgetCurrency?: string;
+  priority?: 'High' | 'Medium' | 'Low';
+  demandType?: 'Single' | 'Multiple' | 'Bulk';
+  submittingTo?: string;
+  jdDescription?: string;
+  rolesAndResponsibilities?: string;
+};

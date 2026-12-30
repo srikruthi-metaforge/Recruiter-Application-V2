@@ -20,6 +20,7 @@ export const ROLE_NAV: Record<Role, NavSection[]> = {
       title: 'Operations',
       items: [
         { key: 'Clients', label: 'Clients' },
+        { key: 'Sent Mails', label: 'Sent Mails' },
       ],
     },
     {
@@ -67,6 +68,18 @@ export const ROLE_NAV: Record<Role, NavSection[]> = {
         { key: 'Dashboard', label: 'My Workspace' },
         { key: 'Requirements', label: 'Requirements' },
         { key: 'Candidates', label: 'Add Candidates' },
+        { key: 'Reports', label: 'Reports' },
+      ],
+    },
+  ],
+  recruiter_manager: [
+    {
+      title: 'Overview',
+      items: [
+        { key: 'Dashboard', label: 'My Workspace' },
+        { key: 'Requirements', label: 'Requirements' },
+        { key: 'Candidates', label: 'Add Candidates' },
+        { key: 'Sent Mails', label: 'Sent Mails' },
         { key: 'Reports', label: 'Reports' },
       ],
     },

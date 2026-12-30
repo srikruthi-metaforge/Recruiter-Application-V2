@@ -20,6 +20,13 @@ const FALLBACK_PERMISSIONS: Record<string, string[]> = {
     'int_schedule', 'int_join_links', 'int_feedback',
     'rep_view_recruiter',
   ],
+  recruiter_manager: [
+    'req_view_all', 'req_create', 'req_assign', 'req_edit',
+    'cand_search', 'cand_add',
+    'sub_create', 'sub_move_stage',
+    'int_schedule', 'int_join_links', 'int_feedback',
+    'vendor_manage', 'vendor_dispatch', 'vendor_review',
+  ],
   recruiter: [
     'req_create',
     'req_assign',
@@ -62,7 +69,14 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const role = String(user.role).toLowerCase();
-    if (role === 'superadmin' || role === 'devteam') return true;
+    if (role === 'superadmin') return true;
+    // Vendor sourcing features are strictly limited to Super Admin and Recruiter Manager.
+    if (required === 'vendor_manage' || required === 'vendor_dispatch' || required === 'vendor_review') {
+      if (role !== 'recruiter_manager') {
+        throw new ForbiddenException('Vendor sourcing is restricted to Super Admin and Recruiter Manager.');
+      }
+    }
+    if (role === 'devteam') return true;
 
     // Recruiters are permitted to access req_assign (scoped to self-assignment in RequirementsService)
     if (role === 'recruiter' && required === 'req_assign') return true;

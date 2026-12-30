@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ['192.168.1.129', '192.168.1.109', '127.0.0.1'],
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
+    // Bulk AI resume parsing (5 PDFs) can exceed Next's default 30s rewrite timeout.
+    proxyTimeout: 180_000,
   },
   async rewrites() {
     return [

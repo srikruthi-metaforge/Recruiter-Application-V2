@@ -1,4 +1,4 @@
-import type { JdExtractFormFields } from '../jdFieldExtractor';
+import type { JdExtractFormFields } from '../jd-form-fields.type';
 import type { RequirementData } from './types/requirement';
 import {
   NOT_SPECIFIED,

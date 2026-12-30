@@ -30,7 +30,7 @@ export class OrganizationController {
   }
 
   @Get(':id')
-  @Roles('superadmin', 'admin', 'lead', 'recruiter')
+  @Roles('superadmin', 'admin', 'lead', 'recruiter', 'recruiter_manager')
   async findOne(@Param('id') id: string) {
     return this.organizationService.findOne(id);
   }

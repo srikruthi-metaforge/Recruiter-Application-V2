@@ -1,4 +1,4 @@
-export type Role = 'superadmin' | 'admin' | 'lead' | 'recruiter' | 'devteam' | 'client'
+export type Role = 'superadmin' | 'admin' | 'lead' | 'recruiter_manager' | 'recruiter' | 'devteam' | 'client'
 
 export type AuthScreen =
   | 'landing'
@@ -175,6 +175,7 @@ export interface Submission {
   match: string
   recruiter: string
   recruiterId?: string
+  recruiterEmail?: string
   resumeUrl?: string
   email?: string
   phone?: string

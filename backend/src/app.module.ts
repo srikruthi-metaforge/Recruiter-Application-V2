@@ -36,6 +36,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { ResumeParserModule } from './modules/resume-parser/resume-parser.module';
 import { JdParserModule } from './modules/jd-parser/jd-parser.module';
 import { RecruiterAttendanceModule } from './modules/recruiter-attendance/recruiter-attendance.module';
+import { VendorsModule } from './modules/vendors/vendors.module';
 
 // AI
 import {
@@ -319,6 +320,7 @@ import {
     WorkspaceModule,
     SeedModule,
     RecruiterAttendanceModule,
+    VendorsModule,
     // Buckets are per signed-in user (see sessionTracker), not per office IP.
     // Auth routes add a per-account cap plus a high shared-IP ceiling so a whole
     // recruiting floor can sign in together without tripping 429.

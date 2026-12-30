@@ -12,7 +12,7 @@ export function LandingAi({ vm }: { vm: LandingVm }) {
       {/* AI Intelligence Section                                          */}
       {/* ---------------------------------------------------------------- */}
       <section id="ai-intelligence" className="py-16 sm:py-20 lg:py-24 bg-white border-b border-slate-200/80">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8">
           <SectionHeading
             eyebrow="AI Intelligence Engine"
             title="Embedded recruitment AI for faster, higher-quality sourcing"

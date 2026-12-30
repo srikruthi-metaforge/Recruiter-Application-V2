@@ -70,6 +70,7 @@ export function AppShellContent(props: AppShellContentProps) {
           />
         )
       case 'lead':
+      case 'recruiter_manager':
       case 'recruiter':
       default:
         return (

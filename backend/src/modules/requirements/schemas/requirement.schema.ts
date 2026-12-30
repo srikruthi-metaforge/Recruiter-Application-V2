@@ -80,6 +80,13 @@ export class Requirement {
   @Prop({ type: String, default: null, trim: true })
   budgetText: string;
 
+  /** Separate budget shared with external vendors (never exposes client budgetRange/budgetText). */
+  @Prop({ type: String, default: null, trim: true })
+  vendorBudget: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  vendorBudgetCurrency: string | null;
+
   @Prop({
     type: MongooseSchema.Types.ObjectId,
     ref: 'User',
@@ -167,6 +174,33 @@ export class Requirement {
 
   @Prop({ type: [String], default: [] })
   mandatorySkills: string[];
+
+  @Prop({ type: [String], default: [] })
+  goodToHaveSkills: string[];
+
+  @Prop({ type: [String], default: [] })
+  softSkills: string[];
+
+  @Prop({ type: [String], default: [] })
+  preferredCertifications: string[];
+
+  @Prop({ type: [String], default: [] })
+  requiredSkillsBullets: string[];
+
+  @Prop({ type: String, default: null, trim: true })
+  qualification: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  domain: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  customerRound: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  relevantExperience: string | null;
+
+  @Prop({ type: String, default: null, trim: true })
+  commentsForSuppliers: string | null;
 
   @Prop({ type: String, default: null, trim: true })
   conversationId: string;

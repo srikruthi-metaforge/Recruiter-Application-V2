@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 
-export type RoleType = 'superadmin' | 'admin' | 'lead' | 'recruiter' | 'devteam' | 'client';
+export type RoleType = 'superadmin' | 'admin' | 'lead' | 'recruiter_manager' | 'recruiter' | 'devteam' | 'client';
 
 export interface CurrentUserPayload {
   userId: string;

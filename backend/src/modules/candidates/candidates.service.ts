@@ -6,11 +6,14 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Candidate, CandidateDocument } from './schemas/candidate.schema';
 import {
   CandidateDocumentRecord,
   CandidateDocumentRecordDocument,
 } from './schemas/candidate-document.schema';
+import { User, UserDocument } from '../users/schemas/user.schema';
 import { CandidateRepository } from './repositories/candidate.repository';
 import { CreateCandidateDto } from './dto/create-candidate.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
@@ -33,6 +36,8 @@ export class CandidatesService {
     private readonly candidateModel: Model<CandidateDocument>,
     @InjectModel(CandidateDocumentRecord.name)
     private readonly candidateDocumentModel: Model<CandidateDocumentRecordDocument>,
+    @InjectModel(User.name)
+    private readonly userModel: Model<UserDocument>,
     private readonly candidateRepository: CandidateRepository,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
@@ -877,5 +882,580 @@ export class CandidatesService {
     const targetId = doc._id.toString();
     const deleted = await this.candidateRepository.softDelete(targetId, currentUser);
     return { message: `Candidate '${deleted.candidateId || targetId}' soft-deleted successfully` };
+  }
+
+  /**
+   * POST /api/v1/candidates/outlook-import (insert-only, internal API key)
+   * Called by python-api's Outlook Resume Automation service.
+   * Never modifies or deletes existing candidate records.
+   */
+  async importFromOutlook(payload: any) {
+    const recruiterIdRaw = String(payload?.metaforge_recruiter_id || '').trim();
+    const outlookEmailRaw = String(payload?.outlook_email || '').trim().toLowerCase();
+    const fileHash = String(payload?.file_hash || '').trim();
+    const attachmentName = String(payload?.attachment_name || 'resume.pdf').trim();
+
+    if (!recruiterIdRaw && !outlookEmailRaw) {
+      throw new BadRequestException('metaforge_recruiter_id or outlook_email is required.');
+    }
+
+    const recruiterQuery: any = {
+      role: { $in: ['recruiter', 'lead'] },
+      active: true,
+      deletedAt: null,
+    };
+    const orClauses: any[] = [];
+    if (recruiterIdRaw) {
+      orClauses.push({ userId: recruiterIdRaw });
+      if (Types.ObjectId.isValid(recruiterIdRaw)) {
+        orClauses.push({ _id: new Types.ObjectId(recruiterIdRaw) });
+      }
+    }
+    if (outlookEmailRaw) {
+      orClauses.push({ email: outlookEmailRaw });
+    }
+    recruiterQuery.$or = orClauses;
+
+    const recruiter = await this.userModel.findOne(recruiterQuery).lean().exec();
+    if (!recruiter) {
+      throw new BadRequestException(
+        'No active organizational recruiter found for Outlook import.',
+      );
+    }
+
+    const orgId = new Types.ObjectId(String(recruiter.orgId));
+    const parsedWrapper = payload?.candidate_data || {};
+    const parsed = parsedWrapper?.data && typeof parsedWrapper.data === 'object'
+      ? parsedWrapper.data
+      : parsedWrapper;
+
+    const cleanText = (v: unknown): string | null => {
+      const s = String(v ?? '').trim();
+      return s && !['null', 'undefined', 'n/a', 'na'].includes(s.toLowerCase()) ? s : null;
+    };
+    const parseYears = (v: unknown): number => {
+      if (typeof v === 'number' && Number.isFinite(v)) return Math.max(0, v);
+      const m = String(v ?? '').match(/(\d+(?:\.\d+)?)/);
+      return m ? Math.max(0, parseFloat(m[1])) : 0;
+    };
+    const normalizePhone = (v: unknown): string | null => {
+      const s = cleanText(v);
+      if (!s) return null;
+      const firstPart = s.split(/[\/,|\n]|(?:\bor\b)/i)[0].trim();
+      const digits = firstPart.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+      if (!digits) return null;
+      if (digits.startsWith('+91') && digits.length > 13) return digits.slice(0, 13);
+      if (digits.length > 15) return digits.slice(0, 15);
+      return digits;
+    };
+
+    const name = cleanText(parsed?.candidateName ?? parsed?.name) || attachmentName.replace(/\.[^.]+$/, '');
+    const email = (cleanText(parsed?.email) || '').toLowerCase();
+    const phone = normalizePhone(parsed?.contactNumber ?? parsed?.phone) || '';
+
+    if (!email || !phone) {
+      throw new BadRequestException(
+        `Parsed resume is missing required contact field(s): ${!email ? 'email' : ''}${!email && !phone ? ', ' : ''}${!phone ? 'phone' : ''}.`,
+      );
+    }
+
+    // Insert-only duplicate check by file_hash, email, or phone
+    const dupOr: any[] = [{ email }, { phone }];
+    if (fileHash) dupOr.push({ 'legacy.outlookFileHash': fileHash });
+
+    const existing = await this.candidateModel
+      .findOne({ orgId, deletedAt: null, $or: dupOr })
+      .select('_id candidateId email phone')
+      .lean()
+      .exec();
+
+    if (existing) {
+      return {
+        data: {
+          status: 'SKIPPED_EXISTING',
+          candidate_id: existing.candidateId || String(existing._id),
+          reason: 'Candidate already exists in Candidate Repository (matched by email, phone, or file hash).',
+        },
+      };
+    }
+
+    const skillsRaw = cleanText(parsed?.skillsRaw ?? parsed?.skills) || '';
+    const skills = skillsRaw
+      ? skillsRaw.split(/[,;\n|]/).map((s) => s.trim()).filter(Boolean).slice(0, 60)
+      : [];
+
+    // Link stored Outlook attachment into standard FileMetadata so Candidate Repository Download works.
+    let resumeFileId: Types.ObjectId | null = null;
+    if (fileHash) {
+      try {
+        const db = this.candidateModel.db;
+        const att = await db
+          .collection('outlook_email_attachments')
+          .findOne({ file_hash: fileHash, storage_path: { $ne: null } });
+        if (att?.storage_path) {
+          const resolvedPath = path.resolve(String(att.storage_path));
+          const allowedRoot = process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR
+            ? path.resolve(process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR)
+            : path.resolve(process.cwd(), '..', 'python-api', 'data', 'outlook_attachments');
+          const rel = path.relative(allowedRoot, resolvedPath);
+          if (
+            !rel.startsWith('..') &&
+            !path.isAbsolute(rel) &&
+            fs.existsSync(resolvedPath) &&
+            fs.statSync(resolvedPath).isFile()
+          ) {
+            const buffer = fs.readFileSync(resolvedPath);
+            const uploaded = await this.filesService.uploadFile(
+              { id: String(recruiter._id), orgId: String(orgId) },
+              {
+                buffer,
+                originalname: attachmentName,
+                mimetype: String(att.mime_type || payload?.mime_type || 'application/octet-stream'),
+                size: buffer.length,
+              },
+            );
+            if (uploaded?.id && Types.ObjectId.isValid(String(uploaded.id))) {
+              resumeFileId = new Types.ObjectId(String(uploaded.id));
+            }
+          }
+        }
+      } catch (err: any) {
+        console.warn(
+          `[OutlookImport] Could not attach FileMetadata for ${attachmentName}: ${err?.message || err}`,
+        );
+      }
+    }
+
+    const candidateId = await this.generateCandidateId(orgId);
+    const created = await this.candidateModel.create({
+      orgId,
+      candidateId,
+      name,
+      email,
+      phone,
+      linkedInUrl: cleanText(parsed?.linkedinUrl ?? parsed?.linkedInUrl),
+      currentCompany: cleanText(parsed?.currentEmployer ?? parsed?.currentCompany),
+      qualification: cleanText(parsed?.highestQualification ?? parsed?.qualification),
+      totalExperienceYears: parseYears(parsed?.totalExperience),
+      relevantExperienceYears: parseYears(parsed?.relevantExperience),
+      currentLocation: cleanText(parsed?.currentLocation ?? parsed?.location),
+      skills,
+      resumeFileId,
+      resumeFileName: attachmentName,
+      sourcedByRecruiterId: new Types.ObjectId(String(recruiter._id)),
+      status: 'Parsed',
+      notes: `Auto-imported from Outlook mailbox (${outlookEmailRaw || recruiter.email})`,
+      legacy: {
+        sourcePlatform: 'OUTLOOK_AUTOMATION',
+        outlookFileHash: fileHash || null,
+        outlookEmail: outlookEmailRaw || recruiter.email,
+        outlookAttachmentName: attachmentName,
+        parser: parsed?.parser || 'metaforge',
+        importedAt: new Date().toISOString(),
+      },
+    });
+
+    return {
+      data: {
+        status: 'CREATED',
+        candidate_id: created.candidateId || String(created._id),
+        reason: 'Inserted new candidate into Candidate Repository.',
+      },
+    };
+  }
+
+  /**
+   * GET /api/v1/candidates/outlook-automation-report
+   * Aggregates real Outlook Inbox/Junk resume processing metrics from MongoDB
+   * strictly for existing recruiters in the organization (no dummy data).
+   */
+  async getOutlookAutomationReport(
+    currentUser: any,
+    filters: {
+      recruiterId?: string;
+      from?: string;
+      to?: string;
+      folder?: string;
+      status?: string;
+    },
+  ) {
+    const orgId = requireOrgId(currentUser);
+    const db = this.candidateModel.db;
+
+    const recruiterUsers = await this.userModel
+      .find({
+        orgId,
+        role: { $in: ['recruiter', 'lead'] },
+        deletedAt: null,
+      })
+      .select('_id userId name email active')
+      .sort({ name: 1 })
+      .lean()
+      .exec();
+
+    const recruiterOptions = recruiterUsers.map((u: any) => ({
+      recruiterId: String(u.userId || u._id),
+      name: String(u.name || u.email || 'Recruiter'),
+      email: String(u.email || ''),
+      active: u.active !== false,
+    }));
+
+    const recByKey = new Map<string, (typeof recruiterOptions)[number]>();
+    for (const r of recruiterOptions) {
+      recByKey.set(r.recruiterId, r);
+      if (r.email) recByKey.set(r.email.toLowerCase(), r);
+    }
+
+    const connections = await db
+      .collection('outlook_connections')
+      .find({})
+      .project({ id: 1, metaforge_recruiter_id: 1, outlook_email: 1, recruiter_name: 1 })
+      .toArray();
+
+    const connToRec = new Map<number, (typeof recruiterOptions)[number]>();
+    for (const c of connections) {
+      const rec =
+        recByKey.get(String(c.metaforge_recruiter_id || '')) ||
+        recByKey.get(String(c.outlook_email || '').toLowerCase());
+      if (rec) {
+        connToRec.set(Number(c.id), rec);
+      }
+    }
+
+    const targetRecId =
+      filters.recruiterId && filters.recruiterId !== 'all' ? String(filters.recruiterId).trim() : null;
+    const targetFolder =
+      filters.folder && filters.folder !== 'all' ? String(filters.folder).trim().toLowerCase() : null;
+    const targetStatus =
+      filters.status && filters.status !== 'all' ? String(filters.status).trim().toLowerCase() : null;
+
+    let fromDate: Date | null = null;
+    if (filters.from && /^\d{4}-\d{2}-\d{2}$/.test(filters.from.trim())) {
+      fromDate = new Date(`${filters.from.trim()}T00:00:00.000Z`);
+    }
+    let toDate: Date | null = null;
+    if (filters.to && /^\d{4}-\d{2}-\d{2}$/.test(filters.to.trim())) {
+      toDate = new Date(`${filters.to.trim()}T23:59:59.999Z`);
+    }
+
+    const emailQuery: Record<string, any> = {};
+    if (connToRec.size > 0) {
+      emailQuery.connection_id = { $in: Array.from(connToRec.keys()) };
+    } else {
+      emailQuery.connection_id = { $in: [-1] };
+    }
+    if (targetFolder === 'inbox' || targetFolder === 'junkemail') {
+      emailQuery.folder_name = targetFolder;
+    } else if (targetFolder === 'junk') {
+      emailQuery.folder_name = 'junkemail';
+    }
+    if (fromDate || toDate) {
+      emailQuery.received_datetime = {};
+      if (fromDate) emailQuery.received_datetime.$gte = fromDate;
+      if (toDate) emailQuery.received_datetime.$lte = toDate;
+    }
+
+    const emails = await db
+      .collection('outlook_processed_emails')
+      .find(emailQuery)
+      .project({ id: 1, connection_id: 1, folder_name: 1, received_datetime: 1, subject: 1 })
+      .toArray();
+
+    const emailMap = new Map<number, any>();
+    for (const e of emails) {
+      emailMap.set(Number(e.id), e);
+    }
+
+    const attachments =
+      emailMap.size > 0
+        ? await db
+            .collection('outlook_email_attachments')
+            .find({ processed_email_id: { $in: Array.from(emailMap.keys()) } })
+            .toArray()
+        : [];
+
+    const classifyRow = (att: any): { bucket: 'parsed' | 'failed' | 'duplicate' | 'pending' | null; label: string; reason: string } => {
+      const valStatus = String(att.validation_status || '').toUpperCase();
+      const procStatus = String(att.processing_status || '').toUpperCase();
+      const cls = String(att.classification || '').toUpperCase();
+      const errMsg = String(att.error_message || att.classification_reason || '').trim();
+
+      if (valStatus === 'DUPLICATE_HASH' || valStatus === 'EXISTING_IN_MAIN_REPO') {
+        return {
+          bucket: 'duplicate',
+          label: 'Duplicate',
+          reason: errMsg || 'Already exists',
+        };
+      }
+      if (cls === 'NOT_RESUME') {
+        return { bucket: null, label: 'Not resume', reason: errMsg || 'Skipped non-resume' };
+      }
+      if (procStatus === 'PARSED') {
+        return {
+          bucket: 'parsed',
+          label: 'Parsed & added',
+          reason: errMsg || 'Candidate created',
+        };
+      }
+      if (procStatus === 'PARSER_FAILED' || procStatus === 'PROCESSING_FAILED') {
+        return {
+          bucket: 'failed',
+          label: 'Failed',
+          reason: errMsg || 'Parser error',
+        };
+      }
+      if (
+        procStatus === 'REVIEW_REQUIRED' ||
+        procStatus === 'RETRY_PENDING' ||
+        procStatus === 'ATTACHMENT_FOUND' ||
+        procStatus === 'PARSER_PENDING' ||
+        procStatus === 'PARSING' ||
+        cls === 'REVIEW_REQUIRED'
+      ) {
+        return {
+          bucket: 'pending',
+          label: 'Pending / Review',
+          reason: errMsg || 'Awaiting review or retry',
+        };
+      }
+      return {
+        bucket: 'pending',
+        label: 'Pending / Review',
+        reason: errMsg || procStatus || 'Pending',
+      };
+    };
+
+    const summaryMap = new Map<
+      string,
+      {
+        recruiterId: string;
+        name: string;
+        email: string;
+        inbox: number;
+        junk: number;
+        total: number;
+        parsed: number;
+        failed: number;
+        duplicates: number;
+        pending: number;
+      }
+    >();
+
+    for (const r of recruiterOptions) {
+      if (targetRecId && r.recruiterId !== targetRecId) continue;
+      summaryMap.set(r.recruiterId, {
+        recruiterId: r.recruiterId,
+        name: r.name,
+        email: r.email,
+        inbox: 0,
+        junk: 0,
+        total: 0,
+        parsed: 0,
+        failed: 0,
+        duplicates: 0,
+        pending: 0,
+      });
+    }
+
+    const details: Array<{
+      id: number;
+      recruiterId: string;
+      recruiterName: string;
+      fileName: string;
+      folder: 'Inbox' | 'Junk';
+      receivedAt: string | null;
+      status: 'parsed' | 'failed' | 'duplicate' | 'pending';
+      statusLabel: string;
+      reason: string;
+      fileHash: string | null;
+      mimeType: string | null;
+      sizeBytes: number | null;
+      hasFile: boolean;
+      parsedCandidate: {
+        name: string;
+        email: string | null;
+        phone: string | null;
+        linkedInUrl: string | null;
+        technology: string | null;
+        currentCompany: string | null;
+        totalExperience: string | null;
+        relevantExperience: string | null;
+        qualification: string | null;
+        skills: string | null;
+        currentLocation: string | null;
+        parser: string | null;
+      } | null;
+    }> = [];
+
+    const kpis = { total: 0, parsed: 0, failed: 0, duplicates: 0, pending: 0 };
+
+    for (const att of attachments) {
+      const email = emailMap.get(Number(att.processed_email_id));
+      if (!email) continue;
+      const rec = connToRec.get(Number(email.connection_id));
+      if (!rec) continue;
+      if (targetRecId && rec.recruiterId !== targetRecId) continue;
+
+      const { bucket, label, reason } = classifyRow(att);
+      if (!bucket) continue;
+      if (targetStatus && bucket !== targetStatus) continue;
+
+      const isJunk = String(email.folder_name || '').toLowerCase() === 'junkemail';
+      const summary = summaryMap.get(rec.recruiterId);
+      if (summary) {
+        if (isJunk) summary.junk += 1;
+        else summary.inbox += 1;
+        summary.total += 1;
+        if (bucket === 'parsed') summary.parsed += 1;
+        else if (bucket === 'failed') summary.failed += 1;
+        else if (bucket === 'duplicate') summary.duplicates += 1;
+        else summary.pending += 1;
+      }
+
+      kpis.total += 1;
+      if (bucket === 'parsed') kpis.parsed += 1;
+      else if (bucket === 'failed') kpis.failed += 1;
+      else if (bucket === 'duplicate') kpis.duplicates += 1;
+      else kpis.pending += 1;
+
+      const rawParser = att.parser_response_json;
+      const parsedObj =
+        rawParser && typeof rawParser === 'object'
+          ? rawParser.data && typeof rawParser.data === 'object'
+            ? rawParser.data
+            : rawParser
+          : null;
+      const cleanStr = (v: unknown): string | null => {
+        const s = String(v ?? '').trim();
+        return s && !['null', 'undefined', 'n/a', 'na'].includes(s.toLowerCase()) ? s : null;
+      };
+      const parsedCandidate = parsedObj
+        ? {
+            name:
+              cleanStr(parsedObj.candidateName ?? parsedObj.name) ||
+              String(att.attachment_name || 'Candidate').replace(/\.[^.]+$/, ''),
+            email: cleanStr(parsedObj.email),
+            phone: cleanStr(parsedObj.contactNumber ?? parsedObj.phone),
+            linkedInUrl: cleanStr(parsedObj.linkedinUrl ?? parsedObj.linkedInUrl),
+            technology: cleanStr(parsedObj.technologiesRaw ?? parsedObj.role ?? parsedObj.technologies),
+            currentCompany: cleanStr(parsedObj.currentEmployer ?? parsedObj.currentCompany),
+            totalExperience: cleanStr(parsedObj.totalExperience),
+            relevantExperience: cleanStr(parsedObj.relevantExperience),
+            qualification: cleanStr(parsedObj.highestQualification ?? parsedObj.qualification),
+            skills: cleanStr(parsedObj.skillsRaw ?? parsedObj.skills),
+            currentLocation: cleanStr(parsedObj.currentLocation ?? parsedObj.location),
+            parser: cleanStr(parsedObj.parser),
+          }
+        : null;
+
+      details.push({
+        id: Number(att.id || 0),
+        recruiterId: rec.recruiterId,
+        recruiterName: rec.name,
+        fileName: String(att.attachment_name || 'attachment'),
+        folder: isJunk ? 'Junk' : 'Inbox',
+        receivedAt: email.received_datetime
+          ? new Date(email.received_datetime).toISOString()
+          : null,
+        status: bucket,
+        statusLabel: label,
+        reason,
+        fileHash: att.file_hash ? String(att.file_hash) : null,
+        mimeType: att.mime_type ? String(att.mime_type) : null,
+        sizeBytes: typeof att.actual_size === 'number' ? att.actual_size : null,
+        hasFile: Boolean(att.storage_path),
+        parsedCandidate,
+      });
+    }
+
+    details.sort((a, b) => {
+      const ta = a.receivedAt ? new Date(a.receivedAt).getTime() : 0;
+      const tb = b.receivedAt ? new Date(b.receivedAt).getTime() : 0;
+      return tb - ta;
+    });
+
+    const recruiters = Array.from(summaryMap.values()).sort(
+      (a, b) => b.total - a.total || a.name.localeCompare(b.name),
+    );
+
+    return {
+      kpis,
+      recruiters,
+      details,
+      recruiterOptions,
+    };
+  }
+
+  /**
+   * Resolves a stored Outlook resume attachment for download (Super Admin / Admin only).
+   * Enforces org ownership and verifies the file exists inside the allowed attachment storage root.
+   */
+  async getOutlookAttachmentFile(
+    currentUser: any,
+    attachmentIdRaw: string,
+  ): Promise<{ absolutePath: string; fileName: string; mimeType: string }> {
+    const orgId = requireOrgId(currentUser);
+    const attachmentId = Number(attachmentIdRaw);
+    if (!Number.isFinite(attachmentId) || attachmentId <= 0) {
+      throw new BadRequestException('Invalid attachment id.');
+    }
+
+    const db = this.candidateModel.db;
+    const att = await db.collection('outlook_email_attachments').findOne({ id: attachmentId });
+    if (!att) {
+      throw new NotFoundException('Resume attachment not found.');
+    }
+    if (!att.storage_path) {
+      throw new NotFoundException('No stored resume file is available for this attachment.');
+    }
+
+    const email = await db
+      .collection('outlook_processed_emails')
+      .findOne({ id: Number(att.processed_email_id) });
+    if (!email) {
+      throw new NotFoundException('Associated email record not found.');
+    }
+
+    const conn = await db
+      .collection('outlook_connections')
+      .findOne({ id: Number(email.connection_id) });
+    if (!conn) {
+      throw new NotFoundException('Associated Outlook connection not found.');
+    }
+
+    const recruiter = await this.userModel
+      .findOne({
+        orgId,
+        deletedAt: null,
+        $or: [
+          { userId: String(conn.metaforge_recruiter_id || '') },
+          { email: String(conn.outlook_email || '').toLowerCase() },
+        ],
+      })
+      .select('_id')
+      .lean()
+      .exec();
+
+    if (!recruiter) {
+      throw new NotFoundException('Attachment does not belong to your organization.');
+    }
+
+    const resolvedPath = path.resolve(String(att.storage_path));
+    const configuredRoot = process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR
+      ? path.resolve(process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR)
+      : path.resolve(process.cwd(), '..', 'python-api', 'data', 'outlook_attachments');
+    const rel = path.relative(configuredRoot, resolvedPath);
+    if (rel.startsWith('..') || path.isAbsolute(rel)) {
+      throw new NotFoundException('Stored resume file path is outside the allowed storage root.');
+    }
+    if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+      throw new NotFoundException('Resume file is unavailable on disk.');
+    }
+
+    return {
+      absolutePath: resolvedPath,
+      fileName: String(att.attachment_name || 'resume.pdf'),
+      mimeType: String(att.mime_type || 'application/octet-stream'),
+    };
   }
 }

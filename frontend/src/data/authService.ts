@@ -11,7 +11,7 @@ export interface ResolvedAccount {
   title: string
 }
 
-export const SIGN_IN_ROLES: Role[] = ['superadmin', 'admin', 'lead', 'recruiter', 'devteam', 'client']
+export const SIGN_IN_ROLES: Role[] = ['superadmin', 'admin', 'lead', 'recruiter_manager', 'recruiter', 'devteam']
 
 export function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
