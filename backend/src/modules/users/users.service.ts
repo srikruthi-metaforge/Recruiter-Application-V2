@@ -350,9 +350,7 @@ export class UsersService {
   async recordScreenTime(dto: ScreenTimeDto, currentUser: any) {
     const dateKey = dto.date || new Date().toISOString().split('T')[0];
     const day = new Date(`${dateKey}T00:00:00.000Z`);
-    const orgId = currentUser.orgId
-      ? new Types.ObjectId(currentUser.orgId)
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
     const recruiterId = currentUser.id && Types.ObjectId.isValid(currentUser.id)
       ? new Types.ObjectId(currentUser.id)
       : undefined;
@@ -386,9 +384,7 @@ export class UsersService {
 
   /** GET /api/v1/roles/permissions */
   async getRolePermissions(currentUser: any) {
-    const orgId = currentUser.orgId
-      ? new Types.ObjectId(currentUser.orgId)
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     let docs = await this.rolePermissionModel.find({ orgId }).exec();
 

@@ -360,11 +360,6 @@ export class InterviewsService {
       }
     }
 
-    // 6. If STILL no subDoc, fallback to the most recent submission in org to avoid breaking
-    if (!subDoc) {
-      subDoc = await this.submissionModel.findOne({ orgId, deletedAt: null }).sort({ createdAt: -1 }).exec();
-    }
-
     if (!subDoc) {
       throw new NotFoundException(`Unable to resolve submission or candidate record for interview.`);
     }

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { BlacklistRepository } from './repositories/blacklist.repository';
 import { CreateBlacklistDto } from './dto/create-blacklist.dto';
 import { UpdateBlacklistDto } from './dto/update-blacklist.dto';
@@ -20,9 +21,7 @@ export class BlacklistService {
   ) {}
 
   private getOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   private getUserId(currentUser: any): Types.ObjectId {

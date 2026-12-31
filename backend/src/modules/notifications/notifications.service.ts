@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { TenantCacheService } from '../redis/tenant-cache.service';
 import {
   Notification,
@@ -86,9 +87,7 @@ export class NotificationsService {
       cursor?: string;
     },
   ) {
-    const orgId = currentUser?.orgId
-      ? String(currentUser.orgId)
-      : '6ab4f38ff2e0e1823c038948';
+    const orgId = String(requireOrgId(currentUser));
     const userId = String(currentUser?.id || currentUser?.userId || '');
     const variant = JSON.stringify({
       unreadOnly: query?.unreadOnly ?? false,
@@ -109,9 +108,7 @@ export class NotificationsService {
       cursor?: string;
     },
   ) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id || currentUser?.userId
       ? new Types.ObjectId((currentUser.id || currentUser.userId).toString())
@@ -155,9 +152,7 @@ export class NotificationsService {
 
   /** GET /api/v1/notifications/:id */
   async findById(id: string, currentUser: any) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id || currentUser?.userId
       ? new Types.ObjectId((currentUser.id || currentUser.userId).toString())
@@ -178,9 +173,7 @@ export class NotificationsService {
 
   /** PUT /api/v1/notifications/:id/read */
   async markAsRead(id: string, currentUser: any) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id || currentUser?.userId
       ? new Types.ObjectId((currentUser.id || currentUser.userId).toString())
@@ -208,9 +201,7 @@ export class NotificationsService {
 
   /** PUT /api/v1/notifications/read-all */
   async markAllAsRead(currentUser: any) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id || currentUser?.userId
       ? new Types.ObjectId((currentUser.id || currentUser.userId).toString())
@@ -230,9 +221,7 @@ export class NotificationsService {
 
   /** DELETE /api/v1/notifications/:id */
   async softDelete(id: string, currentUser: any) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id || currentUser?.userId
       ? new Types.ObjectId((currentUser.id || currentUser.userId).toString())

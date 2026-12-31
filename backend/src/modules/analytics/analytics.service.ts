@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { Requirement, RequirementDocument } from '../requirements/schemas/requirement.schema';
 import { Candidate, CandidateDocument } from '../candidates/schemas/candidate.schema';
 import { Submission, SubmissionDocument } from '../submissions/schemas/submission.schema';
@@ -55,9 +56,7 @@ export class AnalyticsService {
   }
 
   private resolveOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   /** GET /api/v1/analytics/dashboard */

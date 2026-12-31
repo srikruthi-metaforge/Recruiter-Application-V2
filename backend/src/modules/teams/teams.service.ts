@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { TeamsRepository } from './repositories/teams.repository';
 import { CreateTeamDto } from './dto/create-team.dto';
 import { UpdateTeamDto } from './dto/update-team.dto';
@@ -13,9 +14,7 @@ export class TeamsService {
   constructor(private readonly teamsRepository: TeamsRepository) {}
 
   private getOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   async findAll(currentUser: any, query?: { search?: string }) {

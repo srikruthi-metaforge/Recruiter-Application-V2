@@ -1486,9 +1486,7 @@ export class RequirementsService {
       return { data: { matched: false, reason: 'Unrecognised status instruction' } };
     }
     const orgUser = await this.userModel.findOne({ orgId: { $exists: true, $ne: null } }).select('_id orgId').exec();
-    const orgId = orgUser?.orgId
-      ? new Types.ObjectId(orgUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(orgUser);
     const performedBy = (orgUser?._id as Types.ObjectId) || orgId;
 
     const clientName = firstText(payload.requirement_from, payload.client_name, payload.client, payload.clientName);
@@ -1583,9 +1581,7 @@ export class RequirementsService {
     idempotencyKey: string | null = null,
   ) {
     const orgUser = await this.userModel.findOne({ orgId: { $exists: true, $ne: null } }).select('_id orgId').exec();
-    const orgId = orgUser?.orgId
-      ? new Types.ObjectId(orgUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(orgUser);
     const performedBy = (orgUser?._id as Types.ObjectId) || orgId;
 
     const conversationId = firstText(payload.conversation_id, payload.conversationId) || null;

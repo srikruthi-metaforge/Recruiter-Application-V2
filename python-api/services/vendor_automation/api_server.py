@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -59,8 +60,20 @@ def _get_db() -> Database:
 def _verify_api_key(x_internal_api_key: str | None = Header(default=None)) -> None:
     expected = str(os.environ.get("INTERNAL_AUTOMATION_API_KEY") or "").strip()
     if not expected:
+        env_val = str(
+            os.environ.get("NODE_ENV")
+            or os.environ.get("ENVIRONMENT")
+            or os.environ.get("ENV")
+            or ""
+        ).strip().lower()
+        if env_val in ("production", "prod"):
+            raise HTTPException(
+                status_code=503,
+                detail="INTERNAL_AUTOMATION_API_KEY is required in production.",
+            )
         return
-    if (x_internal_api_key or "").strip() != expected:
+    provided = (x_internal_api_key or "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Invalid internal API key")
 
 

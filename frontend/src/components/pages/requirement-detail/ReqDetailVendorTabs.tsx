@@ -457,7 +457,7 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
                                 {Number(c.jd_match_score).toFixed(1)}%
                               </div>
                               <div className="text-[11px] text-slate-400 leading-tight mt-0.5">
-                                AI suggestion{coverageVal != null ? ' •' : ''}
+                                Final-ATS{coverageVal != null ? ' •' : ''}
                                 {coverageVal != null && (
                                   <div>{Number(coverageVal).toFixed(1)}% cov</div>
                                 )}
@@ -573,7 +573,7 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
                   {(scoreText || explanation) && (
                     <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-700">
                       <span className="font-bold text-slate-900">
-                        AI suggestion{scoreText ? ` (${scoreText})` : ''}:
+                        Final-ATS{scoreText ? ` (${scoreText})` : ''}:
                       </span>{' '}
                       {explanation || 'Review candidate details before confirming.'}
                     </div>

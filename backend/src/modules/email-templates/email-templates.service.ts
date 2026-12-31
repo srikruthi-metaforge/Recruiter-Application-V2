@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { EmailTemplatesRepository } from './repositories/email-templates.repository';
 import { CreateEmailTemplateDto } from './dto/create-email-template.dto';
 import { UpdateEmailTemplateDto } from './dto/update-email-template.dto';
@@ -16,9 +17,7 @@ export class EmailTemplatesService {
   ) {}
 
   private getOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   async findAll(

@@ -383,7 +383,11 @@ def default_gemini_extract(*, resume_text: str, email_body: str, filename: str) 
     base_url = os.environ.get("RESUME_GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").strip().rstrip("/")
     if base_url.endswith("/openai"):
         base_url = base_url[: -len("/openai")]
-    model = os.environ.get("RESUME_LLM_MODEL", "models/gemini-2.5-flash").strip()
+    model = (
+        os.environ.get("GEMINI_MODEL", "").strip()
+        or os.environ.get("RESUME_LLM_MODEL", "").strip()
+        or "gemini-3.1-flash-lite"
+    )
     if not api_key:
         raise RuntimeError("RESUME_GEMINI_API_KEY is not configured")
 

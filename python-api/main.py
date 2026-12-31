@@ -91,9 +91,21 @@ _LOG = logging.getLogger("python_api")
 MAX_BULK_FILES = 5
 
 
+def _is_production_env() -> bool:
+    env_val = (
+        os.environ.get("NODE_ENV")
+        or os.environ.get("ENVIRONMENT")
+        or os.environ.get("ENV")
+        or ""
+    ).strip().lower()
+    return env_val in ("production", "prod")
+
+
 def verify_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")) -> None:
     expected = (os.environ.get("PYTHON_API_KEY") or "").strip()
     if not expected:
+        if _is_production_env():
+            raise HTTPException(status_code=503, detail="PYTHON_API_KEY is required in production.")
         return
     provided = (x_api_key or "").strip()
     if not provided or not hmac.compare_digest(provided, expected):

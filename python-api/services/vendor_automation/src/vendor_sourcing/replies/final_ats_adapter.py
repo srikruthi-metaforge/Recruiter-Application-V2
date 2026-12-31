@@ -93,47 +93,35 @@ def resolve_jd_text(
     requirement_id: str | None,
     jd_snapshot: str | dict[str, Any] | None,
 ) -> str:
-    """Resolve JD text from the main `requirements` document when available, else snapshot."""
+    """Build the EXACT same canonical `jdText` format used by the main portal
+    (`AddCandidateAtsInline.tsx`): Role + Required Skills + Location.
+    """
     if conn is not None and requirement_id:
         req_doc = conn["requirements"].find_one(
             {"reqCode": str(requirement_id).strip(), "deletedAt": None},
             {
                 "title": 1,
-                "description": 1,
-                "jdText": 1,
                 "skillsRequired": 1,
-                "goodToHaveSkills": 1,
-                "experience": 1,
-                "qualification": 1,
                 "location": 1,
-                "workMode": 1,
-                "legacy": 1,
             },
         )
         if req_doc:
-            # Prefer full raw JD text if present on requirement doc (matches main portal scoring)
-            raw_desc = str(req_doc.get("jdText") or req_doc.get("description") or "").strip()
-            parts: list[str] = []
-            if req_doc.get("title"):
-                parts.append(f"Job Title: {req_doc['title']}")
-            if req_doc.get("experience"):
-                parts.append(f"Experience: {req_doc['experience']}")
-            if req_doc.get("qualification"):
-                parts.append(f"Education: {req_doc['qualification']}")
-            if req_doc.get("location"):
-                parts.append(f"Location: {req_doc['location']}")
-            if req_doc.get("workMode"):
-                parts.append(f"Work Mode: {req_doc['workMode']}")
-            skills_req = [str(s).strip() for s in (req_doc.get("skillsRequired") or []) if str(s).strip()]
-            if skills_req:
-                parts.append("Mandatory Skills: " + ", ".join(skills_req))
-            good_req = [str(s).strip() for s in (req_doc.get("goodToHaveSkills") or []) if str(s).strip()]
-            if good_req:
-                parts.append("Preferred Skills: " + ", ".join(good_req))
-            if raw_desc:
-                parts.append(raw_desc)
-            combined = "\n".join(parts).strip()
-            if len(combined) >= 40:
+            skills_req = [
+                str(s).strip() for s in (req_doc.get("skillsRequired") or []) if str(s).strip()
+            ]
+            loc = req_doc.get("location")
+            if isinstance(loc, list):
+                loc_text = ", ".join(str(x).strip() for x in loc if str(x).strip())
+            else:
+                loc_text = str(loc or "").strip()
+
+            lines = [
+                f"Role: {str(req_doc.get('title') or '').strip()}" if str(req_doc.get("title") or "").strip() else "",
+                f"Required Skills:\n{', '.join(skills_req)}" if skills_req else "",
+                f"Location: {loc_text}" if loc_text else "",
+            ]
+            combined = "\n\n".join(line for line in lines if line).strip()
+            if combined:
                 return combined
 
     return _format_jd_snapshot_text(jd_snapshot)

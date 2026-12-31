@@ -31,11 +31,11 @@ logger = logging.getLogger(__name__)
 DEFAULT_HTTP_TIMEOUT = httpx.Timeout(300.0)
 
 DEFAULT_GEMINI_FALLBACKS: List[str] = [
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
     "gemini-flash-latest",
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-pro",
 ]
 
 

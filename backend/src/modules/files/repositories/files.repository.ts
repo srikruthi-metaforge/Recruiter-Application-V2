@@ -66,6 +66,21 @@ export class FilesRepository {
       .exec();
   }
 
+  async findByChecksum(
+    orgId: Types.ObjectId,
+    checksumSha256: string,
+  ): Promise<FileMetadataDocument | null> {
+    if (!checksumSha256) return null;
+    return this.fileMetadataModel
+      .findOne({
+        orgId,
+        checksumSha256,
+        deletedAt: null,
+      })
+      .sort({ createdAt: 1 })
+      .exec();
+  }
+
   async create(fileData: Partial<FileMetadata>): Promise<FileMetadataDocument> {
     const newFile = new this.fileMetadataModel(fileData);
     return newFile.save();

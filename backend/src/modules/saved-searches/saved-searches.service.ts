@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { SavedSearchesRepository } from './repositories/saved-searches.repository';
 import { CreateSavedSearchDto } from './dto/create-saved-search.dto';
 import { UpdateSavedSearchDto } from './dto/update-saved-search.dto';
@@ -15,9 +16,7 @@ export class SavedSearchesService {
   constructor(private readonly savedSearchesRepository: SavedSearchesRepository) {}
 
   private getOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   private getUserId(currentUser: any): Types.ObjectId {

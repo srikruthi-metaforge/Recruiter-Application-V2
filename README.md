@@ -7,7 +7,7 @@ Architecture-aligned layout. **UI, roles, permissions, and workflows are unchang
 ```
 frontend/           Next.js 15 UI (SPA shell, mock-first with API hydration)
 backend/            NestJS API on /api/v1 (JWT, Mongo, optional Redis)
-ai-service/         Isolated AI gateway (heuristic parser; LLM keys optional)
+python-api/         Unified FastAPI service (mail, resume, JD, Final-ATS, Outlook, vendor, screening)
 workers/            Redis list worker (idles if REDIS_URL is unset)
 infrastructure/     Notes for Docker/Caddy
 documents/          Pointers to product + database docs
@@ -36,9 +36,9 @@ npm run start:dev
 # Swagger UI: http://localhost:3001/api/docs
 # Health:     http://localhost:3001/health
 
-# Optional AI gateway (http://localhost:3002)
-cd ai-service
-npm start
+# Unified Python API (http://localhost:8000)
+cd python-api
+python main.py
 ```
 
 Set `SEED_ON_START=true` so demo users, MetaForge org, Accenture client, and sample requirements are created on boot.

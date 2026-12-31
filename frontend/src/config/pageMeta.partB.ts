@@ -68,7 +68,7 @@ export const PAGE_META_B: Record<string, PageMeta> = {
   },
   Contacts: {
     title: 'Company Contacts',
-    description: 'Your hiring managers and TalentFlow account team.',
+    description: 'Your hiring managers and Metaforge account team.',
     columns: ['Name', 'Role', 'Email', 'Phone'],
   },
   Notifications: {

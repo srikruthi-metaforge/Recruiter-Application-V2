@@ -122,9 +122,10 @@ async def _transcribe_and_extract_gemini(
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
     model = (
-        os.environ.get("GEMINI_MODEL")
+        os.environ.get("SCREENING_GEMINI_MODEL")
+        or os.environ.get("GEMINI_MODEL")
         or os.environ.get("GEMINI_RESUME_MODEL")
-        or "gemini-2.5-flash"
+        or "gemini-3.1-flash-lite"
     ).strip()
 
     questions_block = "\n".join(

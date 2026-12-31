@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -55,6 +56,7 @@ def resolve_mail_runtime() -> tuple[Path, Path, Path] | None:
             settings.mail_extraction_python or None,
             str(dir_path / ".venv" / "Scripts" / "python.exe"),
             str(dir_path / ".venv" / "bin" / "python"),
+            sys.executable,
         ]
         for py in python_candidates:
             if py and Path(py).is_file():

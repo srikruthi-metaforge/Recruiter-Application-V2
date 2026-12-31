@@ -17,6 +17,7 @@ import { allowDemoCredentials, resolveDemoPassword } from '../../common/security
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { Organization, OrganizationDocument } from '../organizations/schemas/organization.schema';
 import { RolePermission, RolePermissionDocument } from '../users/schemas/role-permission.schema';
+import { AuthToken, AuthTokenDocument } from './schemas/auth-token.schema';
 import { MailService } from '../mail/mail.service';
 import { RecruiterAttendanceService } from '../recruiter-attendance/recruiter-attendance.service';
 import { AuditService } from '../audit/audit.service';
@@ -28,16 +29,6 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RequestLoginOtpDto } from './dto/request-login-otp.dto';
 import { VerifyLoginOtpDto } from './dto/verify-login-otp.dto';
-
-interface OtpEntry {
-  otpCode: string;
-  expiresAt: Date;
-}
-
-interface ResetTokenEntry {
-  email: string;
-  expiresAt: Date;
-}
 
 /** Demo account metadata only — passwords come from env (SEED_DEMO_PASSWORD / DEMO_PASSWORD_*). */
 const DEMO_ACCOUNT_META: Record<string, { role: string; name: string }> = {
@@ -63,19 +54,36 @@ function getDemoCredentials(): Record<string, { password: string; role: string; 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private otpStore = new Map<string, OtpEntry>();
-  private resetTokenStore = new Map<string, ResetTokenEntry>();
-  private activeRefreshTokens = new Set<string>();
 
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(Organization.name) private readonly orgModel: Model<OrganizationDocument>,
     @InjectModel(RolePermission.name) private readonly roleModel: Model<RolePermissionDocument>,
+    @InjectModel(AuthToken.name) private readonly authTokenModel: Model<AuthTokenDocument>,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
     private readonly recruiterAttendanceService: RecruiterAttendanceService,
     private readonly auditService: AuditService,
   ) {}
+
+  private hashTokenKey(value: string): string {
+    return crypto.createHash('sha256').update(String(value || '')).digest('hex');
+  }
+
+  private async storeRefreshToken(token: string, userId: string, sessionId?: string | null) {
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await this.authTokenModel.updateOne(
+      { kind: 'refresh_token', keyHash: this.hashTokenKey(token) },
+      {
+        $set: {
+          userId: String(userId),
+          sessionId: sessionId || null,
+          expiresAt,
+        },
+      },
+      { upsert: true },
+    ).exec();
+  }
 
   private async permissionsFor(role: string, orgId?: Types.ObjectId | string | null): Promise<string[]> {
     if (role === 'superadmin' || role === 'devteam') return ['*'];
@@ -131,7 +139,7 @@ export class AuthService {
   private async getDefaultOrgId(): Promise<Types.ObjectId> {
     const org = await this.orgModel.findOne().exec();
     if (org) return org._id as Types.ObjectId;
-    return new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    throw new NotFoundException('No organization configured. Create an organization first.');
   }
 
   /**
@@ -276,7 +284,7 @@ export class AuthService {
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
 
-    this.activeRefreshTokens.add(refreshToken);
+    await this.storeRefreshToken(refreshToken, user._id.toString(), loginHistorySessionId);
 
     return {
       accessToken,
@@ -301,7 +309,10 @@ export class AuthService {
    */
   async logout(refreshToken?: string, currentUser?: any) {
     if (refreshToken) {
-      this.activeRefreshTokens.delete(refreshToken);
+      await this.authTokenModel.deleteOne({
+        kind: 'refresh_token',
+        keyHash: this.hashTokenKey(refreshToken),
+      }).exec();
     }
     if (currentUser) {
       try {
@@ -386,11 +397,21 @@ export class AuthService {
       return { message: 'If an account exists for this email, a recovery code has been issued.' };
     }
 
-    // Generate 6-digit OTP code
-    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    // Generate 6-digit OTP code (stored hashed in MongoDB with TTL auto-expiry)
+    const otpCode = String(crypto.randomInt(100000, 1000000));
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins
 
-    this.otpStore.set(normalizedEmail, { otpCode, expiresAt });
+    await this.authTokenModel.updateOne(
+      { kind: 'forgot_otp', keyHash: this.hashTokenKey(normalizedEmail) },
+      {
+        $set: {
+          email: normalizedEmail,
+          otpHash: this.hashTokenKey(otpCode),
+          expiresAt,
+        },
+      },
+      { upsert: true },
+    ).exec();
 
     const payload: { message: string; otpCode?: string } = {
       message: 'If an account exists for this email, a recovery code has been issued.',
@@ -406,29 +427,37 @@ export class AuthService {
    */
   async verifyOtp(dto: VerifyOtpDto) {
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const entry = this.otpStore.get(normalizedEmail);
+    const keyHash = this.hashTokenKey(normalizedEmail);
+    const entry = await this.authTokenModel.findOne({ kind: 'forgot_otp', keyHash }).exec();
 
     if (!entry) {
       throw new BadRequestException('No password reset request found for this email');
     }
 
     if (new Date() > entry.expiresAt) {
-      this.otpStore.delete(normalizedEmail);
+      await this.authTokenModel.deleteOne({ _id: entry._id }).exec();
       throw new BadRequestException('OTP code has expired. Request a new one.');
     }
 
-    if (entry.otpCode !== dto.otpCode.trim()) {
+    const expectedBuf = Buffer.from(entry.otpHash || '', 'utf8');
+    const providedBuf = Buffer.from(this.hashTokenKey(dto.otpCode.trim()), 'utf8');
+    if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
       throw new BadRequestException('Invalid OTP code');
     }
 
     // Clear used OTP
-    this.otpStore.delete(normalizedEmail);
+    await this.authTokenModel.deleteOne({ _id: entry._id }).exec();
 
-    // Issue temporary reset token
-    const resetToken = `rst-${Date.now()}-${Math.random().toString(36).substring(2, 10)}`;
+    // Issue temporary reset token (stored hashed in MongoDB with TTL auto-expiry)
+    const resetToken = `rst-${crypto.randomBytes(24).toString('hex')}`;
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    this.resetTokenStore.set(resetToken, { email: normalizedEmail, expiresAt });
+    await this.authTokenModel.create({
+      kind: 'reset_token',
+      keyHash: this.hashTokenKey(resetToken),
+      email: normalizedEmail,
+      expiresAt,
+    });
 
     return { resetToken };
   }
@@ -437,14 +466,15 @@ export class AuthService {
    * Reset Password Endpoint — POST /auth/reset-password
    */
   async resetPassword(dto: ResetPasswordDto) {
-    const entry = this.resetTokenStore.get(dto.token);
+    const keyHash = this.hashTokenKey(dto.token);
+    const entry = await this.authTokenModel.findOne({ kind: 'reset_token', keyHash }).exec();
 
-    if (!entry) {
+    if (!entry || !entry.email) {
       throw new BadRequestException('Invalid or expired reset token');
     }
 
     if (new Date() > entry.expiresAt) {
-      this.resetTokenStore.delete(dto.token);
+      await this.authTokenModel.deleteOne({ _id: entry._id }).exec();
       throw new BadRequestException('Reset token has expired');
     }
 
@@ -473,7 +503,7 @@ export class AuthService {
       throw new NotFoundException('User account not found');
     }
 
-    this.resetTokenStore.delete(dto.token);
+    await this.authTokenModel.deleteOne({ _id: entry._id }).exec();
 
     return { message: 'Password reset successfully' };
   }
@@ -482,18 +512,30 @@ export class AuthService {
    * Refresh Token Endpoint — POST /auth/refresh
    */
   async refresh(dto: RefreshTokenDto) {
-    if (!this.activeRefreshTokens.has(dto.refreshToken)) {
+    const oldHash = this.hashTokenKey(dto.refreshToken);
+    const stored = await this.authTokenModel.findOne({
+      kind: 'refresh_token',
+      keyHash: oldHash,
+    }).exec();
+
+    if (!stored || new Date() > stored.expiresAt) {
+      if (stored) await this.authTokenModel.deleteOne({ _id: stored._id }).exec();
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
     try {
       const payload = this.jwtService.verify(dto.refreshToken);
       const user = await this.userModel.findById(payload.sub).exec();
 
-      if (!user) {
+      if (!user || user.active === false || user.deletedAt) {
+        await this.authTokenModel.deleteOne({ _id: stored._id }).exec();
         throw new UnauthorizedException('User account no longer exists');
       }
 
-      this.activeRefreshTokens.delete(dto.refreshToken);
+      // Rotate refresh token: revoke old token hash before storing the new one.
+      await this.authTokenModel.deleteOne({ _id: stored._id }).exec();
+
+      const permissions = await this.permissionsFor(user.role, user.orgId);
+      const sessionId = payload.sessionId || stored.sessionId || null;
 
       const newPayload = {
         sub: user._id.toString(),
@@ -502,11 +544,13 @@ export class AuthService {
         role: user.role,
         orgId: user.orgId ? user.orgId.toString() : null,
         name: user.name,
+        permissions,
+        ...(sessionId ? { sessionId } : {}),
       };
 
       const accessToken = this.jwtService.sign(newPayload);
       const refreshToken = this.jwtService.sign(newPayload, { expiresIn: '7d' });
-      this.activeRefreshTokens.add(refreshToken);
+      await this.storeRefreshToken(refreshToken, user._id.toString(), sessionId);
 
       return { accessToken, refreshToken };
     } catch (err) {
@@ -804,7 +848,7 @@ export class AuthService {
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
 
-    this.activeRefreshTokens.add(refreshToken);
+    await this.storeRefreshToken(refreshToken, user._id.toString(), loginHistorySessionId);
 
     return {
       accessToken,

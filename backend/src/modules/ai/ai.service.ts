@@ -13,6 +13,7 @@ import { Candidate, CandidateDocument } from '../candidates/schemas/candidate.sc
 import { Requirement, RequirementDocument } from '../requirements/schemas/requirement.schema';
 import { FilesService } from '../files/files.service';
 import { extractJdTextFromBuffer } from '../jd-parser/extract-jd-text';
+import { requireOrgId } from '../../common/security/resource-access.util';
 
 @Injectable()
 export class AIService {
@@ -61,9 +62,7 @@ export class AIService {
   }
 
   private getOrgId(currentUser: any): Types.ObjectId {
-    return currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    return requireOrgId(currentUser);
   }
 
   /**

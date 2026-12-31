@@ -99,6 +99,31 @@ export class FilesService {
       throw err;
     }
 
+    const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
+
+    // Reuse existing clean file when the exact same bytes were already uploaded for this org.
+    const existing = await this.filesRepository.findByChecksum(orgId, checksumSha256);
+    if (existing && existing.scanStatus !== 'INFECTED' && existing.storageKey) {
+      try {
+        const existingPath = resolveStoredFilePath(existing.storageKey);
+        if (fs.existsSync(existingPath)) {
+          const signed = this.createSignedDownloadForRecord(existing, currentUser);
+          this.logger.log(
+            `Reusing existing file ${existing.fileId} for duplicate SHA-256 ${checksumSha256.slice(0, 12)}`,
+          );
+          return {
+            ...existing.toObject(),
+            id: existing._id.toString(),
+            downloadUrl: signed.url,
+            downloadExpiresAt: signed.expiresAt,
+            deduplicated: true,
+          };
+        }
+      } catch {
+        // If existing storage key is invalid/missing, fall through and write a fresh copy.
+      }
+    }
+
     const count = await this.filesRepository.countFiles(orgId);
     const fileId = `FILE-${Date.now()}-${String(count + 1).padStart(3, '0')}`;
     const ext = path.extname(originalName).toLowerCase() || '.bin';
@@ -112,8 +137,6 @@ export class FilesService {
       .join('/');
 
     fs.writeFileSync(absolutePath, file.buffer, { mode: 0o600 });
-
-    const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
 
     const saved = await this.filesRepository.create({
       orgId,

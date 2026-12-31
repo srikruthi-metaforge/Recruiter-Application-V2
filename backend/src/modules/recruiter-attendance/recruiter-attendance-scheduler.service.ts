@@ -24,7 +24,7 @@ export class RecruiterAttendanceSchedulerService implements OnModuleInit, OnModu
     const timezone = process.env.ATTENDANCE_TIMEZONE || 'Asia/Kolkata';
     const precheckTime = process.env.ATTENDANCE_PRECHECK_TIME || '11:55';
     const reportTime = process.env.ATTENDANCE_REPORT_TIME || '12:00';
-    const recipient = process.env.ATTENDANCE_RECIPIENT_EMAIL || 'offshorejobs@example.com';
+    const recipient = String(process.env.ATTENDANCE_RECIPIENT_EMAIL || '').trim() || '(unset)';
 
     this.logger.log(
       `Recruiter Attendance Scheduler initialized. Enabled: ${enabled}, Pre-check: ${precheckTime} IST, Report: ${reportTime} IST, Recipient DL: ${recipient}, Timezone: ${timezone}`,

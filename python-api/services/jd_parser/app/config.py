@@ -16,9 +16,9 @@ class Settings(BaseSettings):
     # RL Policy Version
     POLICY_VERSION: str = "gemini-bootstrap"
 
-    # Primary LLM - Google Gemini
+    # Primary LLM - Google Gemini (reads GEMINI_MODEL from root .env)
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.5-flash-lite"
+    GEMINI_MODEL: str = "gemini-3.1-flash-lite"
 
     # Fallback LLM - SambaNova Llama
     SAMBANOVA_API_KEY: Optional[str] = None

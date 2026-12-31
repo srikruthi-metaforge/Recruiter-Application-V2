@@ -7,6 +7,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Organization, OrganizationSchema } from '../organizations/schemas/organization.schema';
 import { RolePermission, RolePermissionSchema } from '../users/schemas/role-permission.schema';
+import { AuthToken, AuthTokenSchema } from './schemas/auth-token.schema';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
@@ -22,6 +23,7 @@ import { resolveJwtSecret } from '../../common/security/secrets.util';
       { name: User.name, schema: UserSchema },
       { name: Organization.name, schema: OrganizationSchema },
       { name: RolePermission.name, schema: RolePermissionSchema },
+      { name: AuthToken.name, schema: AuthTokenSchema },
     ]),
     MailModule,
     RecruiterAttendanceModule,

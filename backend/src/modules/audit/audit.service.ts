@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { requireOrgId } from '../../common/security/resource-access.util';
 import { AuditRepository } from './repositories/audit.repository';
 import { ActivityLog } from './schemas/activity-log.schema';
 import {
@@ -135,9 +136,7 @@ export class AuditService implements OnModuleInit {
   }
 
   async findAll(currentUser: any, query: AuditLogQueryDto) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const filter: Record<string, any> = { orgId };
 
@@ -209,9 +208,7 @@ export class AuditService implements OnModuleInit {
   }
 
   async findById(currentUser: any, id: string) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const log = await this.auditRepository.findById(orgId, id);
     if (!log) {
@@ -339,9 +336,7 @@ export class AuditService implements OnModuleInit {
   }
 
   async createFromClient(currentUser: any, body: Record<string, any>) {
-    const orgId = currentUser?.orgId
-      ? new Types.ObjectId(currentUser.orgId.toString())
-      : new Types.ObjectId('6ab4f38ff2e0e1823c038948');
+    const orgId = requireOrgId(currentUser);
 
     const userId = currentUser?.id && Types.ObjectId.isValid(currentUser.id)
       ? new Types.ObjectId(currentUser.id)

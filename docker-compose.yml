@@ -11,17 +11,6 @@ services:
     ports:
       - "6379:6379"
 
-  ai-service:
-    build: ./ai-service
-    environment:
-      PORT: 3002
-      AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    ports:
-      - "3002:3002"
-
   python-api:
     build:
       context: ./python-api
@@ -49,7 +38,6 @@ services:
     depends_on:
       - mongo
       - redis
-      - ai-service
       - python-api
     environment:
       PORT: 3001
@@ -63,8 +51,6 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080}
       FORCE_HTTPS: ${FORCE_HTTPS:-false}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      AI_GATEWAY_URL: http://ai-service:3002
-      AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-}
       PYTHON_API_URL: http://python-api:8000
       RESUME_PARSER_API_URL: http://python-api:8000
       JD_PARSER_API_URL: http://python-api:8000

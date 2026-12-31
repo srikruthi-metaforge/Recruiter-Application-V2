@@ -543,14 +543,6 @@ export const resumeParserService = {
   },
 }
 
-export const aiService = {
-  match: (body: { candidateId: string; requirementId: string }) => api.post<any>('/ai/match', body),
-  search: (body: AISearchPayload) => api.post<any>('/ai/search', body),
-  parseResume: (body: { resumeText?: string; fileId?: string }) => api.post<any>('/ai/parse-resume', body),
-  enrich: (body: { candidateId: string; resumeText?: string }) => api.post<any>('/ai/enrich', body),
-  matchScores: (query = '') => api.get<any>(`/ai/match-scores${query}`),
-}
-
 export interface UserAuditLogItem {
   id: string
   _id?: string

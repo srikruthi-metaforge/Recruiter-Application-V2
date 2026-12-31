@@ -401,7 +401,7 @@ class Settings:
             openai_model=_req("OPENAI_MODEL") or _req("LLM_MODEL") or "gpt-4o-mini",
             metaforge_api_url=_req("METAFORGE_API_URL").rstrip("/"),
             metaforge_requirements_endpoint=_req("METAFORGE_REQUIREMENTS_ENDPOINT")
-            or "api/internal/requirements/ingest-email",
+            or "api/v1/requirements/ingest-email",
             metaforge_mode=mode_raw,  # type: ignore[arg-type]
             metaforge_sqlite_path=_req("METAFORGE_SQLITE_PATH") or "data/metaforge_requirements.db",
             metaforge_id_db=_req("METAFORGE_ID_DB") or "data/metaforge_sequences.db",

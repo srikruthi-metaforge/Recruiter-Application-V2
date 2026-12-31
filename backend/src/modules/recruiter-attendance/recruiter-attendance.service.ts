@@ -620,7 +620,11 @@ export class RecruiterAttendanceService implements OnModuleInit {
         dotenv.config({ override: true });
       } catch {}
 
-      const recipient = options?.recipientEmail || process.env.ATTENDANCE_RECIPIENT_EMAIL || 'offshorejobs@example.com';
+      const recipient = String(options?.recipientEmail || process.env.ATTENDANCE_RECIPIENT_EMAIL || '').trim();
+      if (!recipient) {
+        this.logger.warn('Skipping daily attendance email: ATTENDANCE_RECIPIENT_EMAIL is not configured.');
+        return { sent: false, skipped: true, reason: 'ATTENDANCE_RECIPIENT_EMAIL is not configured.' };
+      }
       const sender =
         process.env.ATTENDANCE_SENDER_EMAIL ||
         process.env.GRAPH_FROM_EMAIL ||
@@ -745,8 +749,9 @@ export class RecruiterAttendanceService implements OnModuleInit {
             for (const missing of missingRecruiters) {
               const formattedRole = this.formatRole(missing.role);
               const entityId = (missing.userObjectId ? new Types.ObjectId(missing.userObjectId.toString()) : superAdmin._id) as Types.ObjectId;
+              if (!superAdmin.orgId) continue;
               await this.notificationsService.createNotification({
-                orgId: new Types.ObjectId((superAdmin.orgId || '6ab4f38ff2e0e1823c038948').toString()) as any,
+                orgId: new Types.ObjectId(superAdmin.orgId.toString()) as any,
                 userId: new Types.ObjectId(superAdmin._id.toString()) as any,
                 type: 'recruiter_missing_login' as any,
                 title: `${missing.name} (${formattedRole}) has not logged in still`,
@@ -818,7 +823,7 @@ export class RecruiterAttendanceService implements OnModuleInit {
           {
             reportDate: targetDate,
             sentAt: new Date(),
-            recipient: options?.recipientEmail || process.env.ATTENDANCE_RECIPIENT_EMAIL || 'offshorejobs@example.com',
+            recipient: String(options?.recipientEmail || process.env.ATTENDANCE_RECIPIENT_EMAIL || '').trim(),
             sender:
               process.env.ATTENDANCE_SENDER_EMAIL ||
               process.env.GRAPH_FROM_EMAIL ||
