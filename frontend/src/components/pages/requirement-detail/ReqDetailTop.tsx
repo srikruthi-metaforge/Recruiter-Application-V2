@@ -213,7 +213,7 @@ export function ReqDetailTop({ vm }: { vm: RequirementDetailVm }) {
           <span>•</span>
           <span className="flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5 text-blue-500" />
-            <span>SLA remaining: <strong>{isUnassigned ? '10 days' : '0 days'}</strong></span>
+            <span>SLA: <strong>{requirement.sla || '—'}</strong></span>
           </span>
           <span>•</span>
           <span className="flex items-center gap-1.5 bg-purple-50 text-[#6B3BF6] px-2.5 py-0.5 rounded-full border border-purple-200 font-extrabold">

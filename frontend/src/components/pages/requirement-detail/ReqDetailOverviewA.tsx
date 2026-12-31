@@ -174,7 +174,7 @@ export function ReqDetailOverviewA({ vm }: { vm: RequirementDetailVm }) {
 
               <div>
                 <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">SLA</div>
-                <div className="font-bold text-gray-900 mt-1">{requirement.sla || '5 days'}</div>
+                <div className="font-bold text-gray-900 mt-1">{requirement.sla || '—'}</div>
               </div>
             </div>
           </div>

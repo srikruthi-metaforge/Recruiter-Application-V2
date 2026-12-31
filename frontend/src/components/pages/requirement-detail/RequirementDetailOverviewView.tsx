@@ -24,8 +24,14 @@ export function RequirementDetailOverview(props: RequirementDetailOverviewProps)
         userRole={
           vm.role === 'superadmin'
             ? 'Super Admin View'
+            : vm.role === 'devteam'
+            ? 'Dev Team View'
             : vm.role === 'admin'
             ? 'Admin View'
+            : vm.role === 'lead'
+            ? 'Team Lead View'
+            : vm.role === 'recruiter_manager'
+            ? 'Recruiter Manager View'
             : 'Recruiter View'
         }
         mode="edit"

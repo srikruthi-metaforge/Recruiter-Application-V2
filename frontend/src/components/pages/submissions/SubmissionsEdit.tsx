@@ -18,7 +18,19 @@ export function SubmissionsEdit({ vm }: { vm: SubmissionsVm }) {
 
   return (
     <CreateJobDemandForm
-      userRole={role === 'superadmin' ? 'Super Admin View' : role === 'admin' ? 'Admin View' : 'Recruiter View'}
+      userRole={
+        role === 'superadmin'
+          ? 'Super Admin View'
+          : role === 'devteam'
+          ? 'Dev Team View'
+          : role === 'admin'
+          ? 'Admin View'
+          : role === 'lead'
+          ? 'Team Lead View'
+          : role === 'recruiter_manager'
+          ? 'Recruiter Manager View'
+          : 'Recruiter View'
+      }
       mode="edit"
       initialData={editingReq}
       onCancel={() => {

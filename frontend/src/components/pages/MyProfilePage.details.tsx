@@ -182,7 +182,7 @@ export function ChangePasswordCard({
               Security Credentials & Password
             </h2>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              OTP login remains active. You can edit or change your account password anytime below.
+              Sign in with your email and password (no OTP required). You can edit or change your account password anytime below.
             </p>
           </div>
         </div>

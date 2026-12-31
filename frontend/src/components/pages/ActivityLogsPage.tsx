@@ -246,6 +246,13 @@ export function ActivityLogsPage({ role = 'superadmin', logs = [] }: ActivityLog
         </span>
       )
     }
+    if (r.includes('recruiter_manager') || r.includes('recruiter manager')) {
+      return (
+        <span className="px-2.5 py-0.5 rounded text-[10px] font-extrabold bg-teal-50 text-teal-700 border border-teal-200">
+          Recruiter Manager
+        </span>
+      )
+    }
     return (
       <span className="px-2.5 py-0.5 rounded text-[10px] font-extrabold bg-purple-100 text-[#6B3BF6] border border-purple-200">
         Recruiter
@@ -306,6 +313,7 @@ export function ActivityLogsPage({ role = 'superadmin', logs = [] }: ActivityLog
       if (auditRoleFilter !== 'All Roles') {
         const r = (log.userRole || '').toLowerCase()
         if (auditRoleFilter === 'Team Lead' && r !== 'lead') return false
+        if (auditRoleFilter === 'Recruiter Manager' && r !== 'recruiter_manager' && r !== 'recruiter manager') return false
         if (auditRoleFilter === 'Recruiter' && r !== 'recruiter') return false
         if (auditRoleFilter === 'Admin' && r !== 'admin') return false
         if (auditRoleFilter === 'Super Admin' && r !== 'superadmin' && r !== 'devteam') return false
@@ -559,6 +567,7 @@ export function ActivityLogsPage({ role = 'superadmin', logs = [] }: ActivityLog
                     <option value="superadmin">Super Admin</option>
                     <option value="admin">Admin</option>
                     <option value="lead">Team Lead</option>
+                    <option value="recruiter_manager">Recruiter Manager</option>
                     <option value="recruiter">Recruiter</option>
                     <option value="devteam">Dev Team</option>
                   </select>
@@ -739,6 +748,7 @@ export function ActivityLogsPage({ role = 'superadmin', logs = [] }: ActivityLog
                   >
                     <option value="All Roles">All User Roles</option>
                     <option value="Team Lead">Team Lead</option>
+                    <option value="Recruiter Manager">Recruiter Manager</option>
                     <option value="Recruiter">Recruiter</option>
                     <option value="Admin">Admin</option>
                     <option value="Super Admin">Super Admin & Dev</option>

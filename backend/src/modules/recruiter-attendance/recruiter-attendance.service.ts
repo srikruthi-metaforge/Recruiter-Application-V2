@@ -730,7 +730,7 @@ export class RecruiterAttendanceService implements OnModuleInit {
         });
       }
 
-      // Dispatch in-app notification to Super Admin for each missing recruiter/lead: "<Name> (<Role>) has not logged in still"
+      // Dispatch in-app notification to Super Admin for each missing recruiter/lead: "<Name> (<Role>) still has not logged in"
       if (missingRecruiters.length > 0) {
         try {
           const superAdmins = await this.userModel
@@ -754,13 +754,13 @@ export class RecruiterAttendanceService implements OnModuleInit {
                 orgId: new Types.ObjectId(superAdmin.orgId.toString()) as any,
                 userId: new Types.ObjectId(superAdmin._id.toString()) as any,
                 type: 'recruiter_missing_login' as any,
-                title: `${missing.name} (${formattedRole}) has not logged in still`,
-                message: `${missing.name} (${formattedRole}) has not logged in still by 12:00 PM IST`,
+                title: `${missing.name} (${formattedRole}) still has not logged in`,
+                message: `${missing.name} (${formattedRole}) still has not logged in by 12:00 PM IST`,
                 entityId,
                 entityType: 'user' as any,
               });
               this.logger.log(
-                `[InAppNotification] Sent notification to Super Admin ${superAdmin.name} (${superAdmin.email}): "${missing.name} (${formattedRole}) has not logged in still"`,
+                `[InAppNotification] Sent notification to Super Admin ${superAdmin.name} (${superAdmin.email}): "${missing.name} (${formattedRole}) still has not logged in"`,
               );
             }
           }

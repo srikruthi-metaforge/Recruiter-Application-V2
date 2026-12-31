@@ -343,13 +343,17 @@ export function useRequirementsPageHandlers3(s: RequirementsVmState) {
   }
 
   const roleLabel =
-    role === 'superadmin' || role === 'devteam'
+    role === 'superadmin'
       ? 'Super Admin View'
-      : role === 'admin'
-        ? 'Admin View'
-        : role === 'lead'
-          ? 'Team Lead View'
-          : 'Recruiter View'
+      : role === 'devteam'
+        ? 'Dev Team View'
+        : role === 'admin'
+          ? 'Admin View'
+          : role === 'lead'
+            ? 'Team Lead View'
+            : role === 'recruiter_manager'
+              ? 'Recruiter Manager View'
+              : 'Recruiter View'
 
   const [isEditingDemand, setIsEditingDemand] = useState(() => {
     if (typeof window === 'undefined') return false

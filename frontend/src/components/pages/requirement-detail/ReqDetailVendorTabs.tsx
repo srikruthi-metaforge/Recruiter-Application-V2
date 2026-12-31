@@ -4,6 +4,32 @@ import { RequirementDetailVm } from './useRequirementDetailOverview'
 import { vendorsService } from '../../../services/vendors.service'
 import { apiErrorMessage } from '../../../services/candidatePayload'
 
+const VENDOR_FLAG_LABELS: Record<string, string> = {
+  experience_not_in_resume: 'Experience not found in resume',
+  ambiguous_email_body_candidate_match: 'Email details may match multiple candidates',
+  invalid_email: 'Invalid email address',
+  invalid_phone: 'Invalid phone number',
+  current_ctc_conflict: 'Current CTC differs between email and resume',
+  expected_ctc_conflict: 'Expected CTC differs between email and resume',
+  notice_period_conflict: 'Notice period differs between email and resume',
+  expected_ctc_above_vendor_budget: 'Expected CTC is above vendor budget',
+}
+
+function formatVendorFlag(raw: string): string {
+  const flag = String(raw || '').trim()
+  if (!flag) return ''
+  if (VENDOR_FLAG_LABELS[flag]) return VENDOR_FLAG_LABELS[flag]
+  const colonIdx = flag.indexOf(':')
+  if (colonIdx > 0) {
+    const prefix = flag.slice(0, colonIdx).replace(/_/g, ' ')
+    const rest = flag.slice(colonIdx + 1).replace(/_/g, ' ')
+    const prettyPrefix = prefix.replace(/\bctc\b/gi, 'CTC')
+    return `${prettyPrefix.charAt(0).toUpperCase()}${prettyPrefix.slice(1)}: ${rest}`
+  }
+  const spaced = flag.replace(/_/g, ' ')
+  return `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`
+}
+
 export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
   const {
     activeTab,
@@ -475,7 +501,7 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
                           </span>
                           {flagsArr.length > 0 && (
                             <div className="text-[11px] text-amber-700 mt-1.5 leading-snug">
-                              {flagsArr.join(', ')}
+                              {flagsArr.map(formatVendorFlag).filter(Boolean).join(', ')}
                             </div>
                           )}
                           {flagsArr.length === 0 && missingArr.length > 0 && (
@@ -851,7 +877,7 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
                   {Array.isArray(rc.flags) && rc.flags.length > 0 && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
                       <span className="font-bold">Needs confirmation: </span>
-                      {rc.flags.join(' • ')}
+                      {rc.flags.map(formatVendorFlag).filter(Boolean).join(' • ')}
                     </div>
                   )}
                 </div>

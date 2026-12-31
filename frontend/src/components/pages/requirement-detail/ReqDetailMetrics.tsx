@@ -77,13 +77,16 @@ export function ReqDetailMetrics({ vm }: { vm: RequirementDetailVm }) {
           </div>
         </div>
 
-        {/* SLA REMAINING (DAYS) */}
+        {/* SLA (DAYS) */}
         <div className="bg-white rounded-xl border border-gray-200/80 p-3.5 shadow-2xs">
           <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-            SLA REMAINING (DAYS)
+            SLA (DAYS)
           </div>
           <div className="text-2xl font-extrabold text-blue-600 mt-1">
-            {isUnassigned ? 10 : 0}
+            {(() => {
+              const m = String(vm.requirement.sla || '').match(/\d+/)
+              return m ? Number(m[0]) : '—'
+            })()}
           </div>
         </div>
       </div>
@@ -98,9 +101,9 @@ export function ReqDetailMetrics({ vm }: { vm: RequirementDetailVm }) {
         </div>
       )}
 
-      {isUnassigned && (
+      {isUnassigned && vm.requirement.sla && (
         <div className="text-xs font-semibold text-gray-500 pl-1">
-          SLA 10d left
+          SLA {vm.requirement.sla}
         </div>
       )}
 

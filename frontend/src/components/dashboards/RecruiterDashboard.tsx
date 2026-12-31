@@ -1258,7 +1258,38 @@ export function RecruiterDashboard({
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1 font-normal line-clamp-1">
-                        {log.details || `Performed by ${log.userName || currentUserName || 'Recruiter'}`}
+                        {(() => {
+                          const fallback = `Performed by ${log.userName || currentUserName || 'Recruiter'}`
+                          const raw = typeof log.details === 'string' ? log.details.trim() : ''
+                          if (!raw) return fallback
+                          if (raw.startsWith('{') && raw.endsWith('}')) {
+                            try {
+                              const parsed = JSON.parse(raw) as Record<string, unknown>
+                              const alertLabels: Record<string, string> = {
+                                failed_login: 'Failed login attempt',
+                                privilege_change: 'Account role or permission updated',
+                                bulk_export: 'Bulk data export performed',
+                                bulk_import: 'Bulk data import performed',
+                                security_event: 'Security event recorded',
+                              }
+                              const alertType = typeof parsed.alertType === 'string' ? parsed.alertType : ''
+                              if (alertType) {
+                                const label =
+                                  alertLabels[alertType] ||
+                                  alertType.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
+                                return typeof parsed.ipAddress === 'string' && parsed.ipAddress
+                                  ? `${label} (${parsed.ipAddress})`
+                                  : label
+                              }
+                              if (typeof parsed.message === 'string' && parsed.message.trim()) return parsed.message.trim()
+                              if (typeof parsed.summary === 'string' && parsed.summary.trim()) return parsed.summary.trim()
+                              return fallback
+                            } catch {
+                              return raw
+                            }
+                          }
+                          return raw
+                        })()}
                       </p>
                     </div>
                   </div>
