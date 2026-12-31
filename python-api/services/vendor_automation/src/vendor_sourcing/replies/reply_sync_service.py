@@ -319,21 +319,26 @@ def _upsert_candidate_and_link(
             "updated_at": now_iso,
         })
 
-    # Score resume against saved JD snapshot from Phase 1 dispatch
-    jd_skills: list[str] = []
+    # Score resume using canonical Final-ATS v4 engine (no fallback formula)
+    from vendor_sourcing.replies.final_ats_adapter import (
+        compute_jd_snapshot_hash,
+        score_with_final_ats,
+    )
+
+    jd_snapshot_raw = None
     if dispatch_id is not None:
         d_row = conn["vendor_dispatches"].find_one({"id": dispatch_id}, {"jd_snapshot_json": 1})
         if d_row:
-            try:
-                jd_snap = json.loads(d_row.get("jd_snapshot_json") or "{}")
-                jd_skills = [str(s).strip() for s in (jd_snap.get("skills") or []) if str(s).strip()]
-            except Exception:
-                jd_skills = []
+            jd_snapshot_raw = d_row.get("jd_snapshot_json")
 
-    cand_skills_lower = {s.lower() for s in skills}
-    matched_skills = [s for s in jd_skills if s.lower() in cand_skills_lower]
-    score = round(len(matched_skills) / len(jd_skills), 2) if jd_skills else (1.0 if skills else 0.0)
-    match_details = {"jd_skills": jd_skills, "matched_skills": matched_skills, "candidate_skills": skills}
+    rf_doc = conn["vendor_resume_files"].find_one({"id": attachment_id})
+    match_details = score_with_final_ats(
+        conn=conn,
+        requirement_id=requirement_id,
+        jd_snapshot=jd_snapshot_raw,
+        resume_file_doc=rf_doc,
+    )
+    score = match_details.get("jd_match_score")
 
     insert_or_ignore(
         conn["requirement_candidate_sources"],
@@ -345,7 +350,7 @@ def _upsert_candidate_and_link(
             "jd_match_score": score,
             "match_details_json": json.dumps(match_details),
             "source_note": None,
-            "jd_snapshot_hash": None,
+            "jd_snapshot_hash": compute_jd_snapshot_hash(jd_snapshot_raw),
         },
     )
     return candidate_id, rc_id

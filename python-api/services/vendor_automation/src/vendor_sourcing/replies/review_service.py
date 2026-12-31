@@ -10,7 +10,10 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.database import Database
 
 from vendor_sourcing.db import insert_or_ignore, next_id, strip_id
-from vendor_sourcing.replies.jd_matcher import compute_jd_snapshot_hash, score_resume_against_jd
+from vendor_sourcing.replies.final_ats_adapter import (
+    compute_jd_snapshot_hash,
+    score_with_final_ats,
+)
 from vendor_sourcing.replies.stage4_resume_parser import normalize_indian_phone
 
 ALLOWED_REVIEW_ROLES: frozenset[str] = frozenset({
@@ -732,10 +735,11 @@ def manual_entry_for_failed_resume(
             "updated_at": now_iso,
         })
 
-    match_res = score_resume_against_jd(
-        resume_fields={"skills": skills, "total_experience_years": exp_years, "location": location, "notice_period_days": notice_days},
+    match_res = score_with_final_ats(
+        conn=conn,
+        requirement_id=rf.get("requirement_id") or rf.get("reply_req_id"),
         jd_snapshot=rf.get("jd_snapshot_json"),
-        vendor_budget_snapshot=rf.get("vendor_budget_snapshot"),
+        resume_file_doc=rf,
     )
     insert_or_ignore(
         conn["requirement_candidate_sources"],

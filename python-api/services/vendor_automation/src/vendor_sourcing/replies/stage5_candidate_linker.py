@@ -13,7 +13,10 @@ from pymongo.database import Database
 from rapidfuzz import fuzz
 
 from vendor_sourcing.db import next_id, run_in_transaction, strip_id
-from vendor_sourcing.replies.jd_matcher import compute_jd_snapshot_hash, score_resume_against_jd
+from vendor_sourcing.replies.final_ats_adapter import (
+    compute_jd_snapshot_hash,
+    score_with_final_ats,
+)
 
 
 def _coalesce_nonempty(existing: Any, fallback: Any) -> Any:
@@ -373,10 +376,11 @@ def link_parsed_resumes(conn: Database) -> dict[str, int]:
             if existing_src and existing_src.get("jd_snapshot_hash") == jd_hash and existing_src.get("jd_match_score") is not None:
                 pass
             else:
-                match_res = score_resume_against_jd(
-                    resume_fields=fields,
+                match_res = score_with_final_ats(
+                    conn=conn,
+                    requirement_id=req_id,
                     jd_snapshot=rf.get("jd_snapshot_json"),
-                    vendor_budget_snapshot=rf.get("vendor_budget_snapshot"),
+                    resume_file_doc=rf,
                 )
                 if existing_src:
                     update_fields: dict[str, Any] = {
