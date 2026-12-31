@@ -18,6 +18,8 @@ const NAV_KEY_TO_PATH: Record<string, string> = {
   'Audit Logs': '/auditlogs',
   'Activity Logs': '/auditlogs',
   'Sent Mails': '/sentmails',
+  'Screening Calls': '/screeningcalls',
+  'Bonvoice Settings': '/bonvoicesettings',
   History: '/history',
   'Recruiter History': '/history',
   'Performance History': '/history',
@@ -55,6 +57,8 @@ PATH_TO_NAV_KEY['/reports'] = 'Reports'
 PATH_TO_NAV_KEY['/analytics'] = 'Analytics'
 PATH_TO_NAV_KEY['/auditlogs'] = 'Audit Logs'
 PATH_TO_NAV_KEY['/sentmails'] = 'Sent Mails'
+PATH_TO_NAV_KEY['/screeningcalls'] = 'Screening Calls'
+PATH_TO_NAV_KEY['/bonvoicesettings'] = 'Bonvoice Settings'
 PATH_TO_NAV_KEY['/history'] = 'History'
 PATH_TO_NAV_KEY['/myprofile'] = 'My Profile'
 PATH_TO_NAV_KEY['/teams'] = 'Teams'

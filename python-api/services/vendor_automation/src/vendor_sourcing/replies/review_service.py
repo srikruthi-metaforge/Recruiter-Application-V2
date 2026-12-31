@@ -814,7 +814,10 @@ def validate_vendor_candidate_for_submission(
         target_name = candidate_name.strip().lower()
         name_matches = [
             c
-            for c in conn["candidates"].find({}, {"id": 1, "full_name": 1})
+            for c in conn["candidates"].find(
+                {"id": {"$exists": True, "$type": "number"}},
+                {"id": 1, "full_name": 1},
+            )
             if str(c.get("full_name") or "").strip().lower() == target_name
         ]
         for nm in name_matches:

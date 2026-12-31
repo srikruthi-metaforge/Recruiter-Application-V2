@@ -292,15 +292,18 @@ export function ReqDetailVendorTabs({ vm }: { vm: RequirementDetailVm }) {
         <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-gray-900">Vendor Replies ({replies.length})</h3>
-            <button
-              type="button"
-              disabled={syncing}
-              onClick={handleSyncReplies}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              <span>{syncing ? 'Syncing...' : 'Sync Replies'}</span>
-            </button>
+            <div className="flex items-center gap-2.5">
+              <span className="text-[11px] text-gray-400">Auto-syncs every 2 min</span>
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={handleSyncReplies}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                <span>{syncing ? 'Syncing...' : 'Sync Now'}</span>
+              </button>
+            </div>
           </div>
 
           {replies.length === 0 ? (

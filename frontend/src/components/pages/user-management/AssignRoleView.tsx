@@ -57,6 +57,7 @@ export function AssignRoleView({
                 { name: 'Super Admin', desc: 'Unrestricted system-wide governance, billing & user management.' },
                 { name: 'Admin', desc: 'Full operational control over requirements, teams & reports.' },
                 { name: 'Team Lead', desc: 'Supervises recruiter team, submission targets & interviews.' },
+                { name: 'Recruiter Manager', desc: 'Manages requirements, recruiter workflow, vendor sourcing & reports.' },
                 { name: 'Recruiter', desc: 'Sourcing, candidate submissions & interview tracking.' },
               ].map(r => (
                 <label

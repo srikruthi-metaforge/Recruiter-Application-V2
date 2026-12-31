@@ -78,7 +78,19 @@ def insert_or_ignore(collection: Collection, doc: dict[str, Any], *, session: An
 def ensure_indexes(db: Database) -> None:
     """Create unique and lookup indexes mirroring the original SQLite schema constraints."""
     for name in _INT_ID_COLLECTIONS:
-        db[name].create_index([("id", ASCENDING)], unique=True, name=f"uq_{name}_id")
+        if name == "candidates":
+            # Shared with NestJS Recruiter Portal (uses _id/candidateId instead of integer id).
+            existing = db[name].index_information().get(f"uq_{name}_id")
+            if existing and not existing.get("partialFilterExpression"):
+                db[name].drop_index(f"uq_{name}_id")
+            db[name].create_index(
+                [("id", ASCENDING)],
+                unique=True,
+                name=f"uq_{name}_id",
+                partialFilterExpression={"id": {"$exists": True, "$type": "number"}},
+            )
+        else:
+            db[name].create_index([("id", ASCENDING)], unique=True, name=f"uq_{name}_id")
 
     # Composite unique constraints (replaces SQLite INSERT OR IGNORE / ON CONFLICT)
     db["vendor_inbox_sync_state"].create_index(

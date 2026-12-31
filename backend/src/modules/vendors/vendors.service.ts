@@ -3,7 +3,10 @@ import {
   ForbiddenException,
   HttpException,
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -21,11 +24,64 @@ export interface VendorPayload {
 }
 
 @Injectable()
-export class VendorsService {
+export class VendorsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(VendorsService.name);
+  private replySyncTimer: NodeJS.Timeout | null = null;
+  private replySyncInitialTimer: NodeJS.Timeout | null = null;
+  private isSyncingReplies = false;
+
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(Requirement.name) private readonly reqModel: Model<RequirementDocument>,
   ) {}
+
+  onModuleInit() {
+    if (String(process.env.PROCESS_ROLE || '').toLowerCase() === 'worker') {
+      return;
+    }
+    if (String(process.env.VENDOR_REPLY_SYNC_ENABLED || 'true').toLowerCase() === 'false') {
+      this.logger.log('Vendor reply auto-sync scheduler disabled via VENDOR_REPLY_SYNC_ENABLED=false');
+      return;
+    }
+    const rawMs = Number(process.env.VENDOR_REPLY_SYNC_INTERVAL_MS || 120_000);
+    const intervalMs = Number.isFinite(rawMs) && rawMs >= 30_000 ? rawMs : 120_000;
+
+    // Kick off first sync shortly after boot, then every intervalMs (default 2 minutes).
+    this.replySyncInitialTimer = setTimeout(() => {
+      void this.runScheduledReplySync();
+    }, 15_000);
+    this.replySyncTimer = setInterval(() => {
+      void this.runScheduledReplySync();
+    }, intervalMs);
+    this.logger.log(`Vendor reply auto-sync scheduler initialized (${Math.round(intervalMs / 1000)}s interval).`);
+  }
+
+  onModuleDestroy() {
+    if (this.replySyncInitialTimer) {
+      clearTimeout(this.replySyncInitialTimer);
+      this.replySyncInitialTimer = null;
+    }
+    if (this.replySyncTimer) {
+      clearInterval(this.replySyncTimer);
+      this.replySyncTimer = null;
+    }
+  }
+
+  private async runScheduledReplySync() {
+    if (this.isSyncingReplies) return;
+    this.isSyncingReplies = true;
+    try {
+      const res = await this.callVendorApi('/replies/sync', { method: 'POST' });
+      const newCount = Number(res?.new_replies ?? res?.replies_synced ?? res?.matched ?? 0);
+      if (newCount > 0) {
+        this.logger.log(`Scheduled vendor reply sync completed: ${newCount} new/updated.`);
+      }
+    } catch (err) {
+      this.logger.warn(`Scheduled vendor reply sync skipped/failed: ${(err as Error).message}`);
+    } finally {
+      this.isSyncingReplies = false;
+    }
+  }
 
   private get vendorApiUrl(): string {
     return (process.env.VENDOR_API_URL || 'http://127.0.0.1:8000/v1/vendor').replace(/\/+$/, '');
@@ -726,7 +782,15 @@ export class VendorsService {
   }
 
   async syncReplies() {
-    return this.callVendorApi('/replies/sync', { method: 'POST' });
+    if (this.isSyncingReplies) {
+      return { ok: true, skipped: true, message: 'Vendor reply sync is already running.' };
+    }
+    this.isSyncingReplies = true;
+    try {
+      return await this.callVendorApi('/replies/sync', { method: 'POST' });
+    } finally {
+      this.isSyncingReplies = false;
+    }
   }
 
   async listReviewCandidates(reqKey: string, user: any) {

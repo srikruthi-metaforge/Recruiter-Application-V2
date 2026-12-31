@@ -20,7 +20,7 @@ export function CandidateEditView({ vm }: { vm: CandidateRepoVm }) {
         </div>
       </div>
 
-      <form onSubmit={handleEditSubmit} className="space-y-6 max-w-5xl">
+      <form onSubmit={handleEditSubmit} className="space-y-6 w-full">
         <CandidateEditFields vm={vm} />
         <div className="flex justify-end gap-3">
           <button

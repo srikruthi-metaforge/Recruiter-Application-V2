@@ -47,14 +47,21 @@ class InProcessResumeParserClient:
         _ = mime_type
         started = time.perf_counter()
         try:
-            parsed = asyncio.run(self._parse_fn(content, filename))
-        except RuntimeError:
-            # Fallback if invoked inside an already-running event loop.
-            loop = asyncio.new_event_loop()
             try:
-                parsed = loop.run_until_complete(self._parse_fn(content, filename))
-            finally:
-                loop.close()
+                asyncio.get_running_loop()
+                has_running_loop = True
+            except RuntimeError:
+                has_running_loop = False
+
+            if not has_running_loop:
+                parsed = asyncio.run(self._parse_fn(content, filename))
+            else:
+                # Fallback if invoked inside an already-running event loop.
+                loop = asyncio.new_event_loop()
+                try:
+                    parsed = loop.run_until_complete(self._parse_fn(content, filename))
+                finally:
+                    loop.close()
         except Exception as exc:
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             return ParserCallResult(

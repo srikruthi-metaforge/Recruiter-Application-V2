@@ -8,9 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOST=0.0.0.0 \
     PYTHON_API_PORT=8000
 
-# System deps: Tesseract OCR (for scanned PDFs/images) + runtime libs for PyMuPDF/Pillow
+# System deps: Tesseract OCR (for scanned PDFs/images), antiword (for legacy .doc) + runtime libs
 RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr \
+    antiword \
     libgl1 \
     libglib2.0-0 \
     curl \

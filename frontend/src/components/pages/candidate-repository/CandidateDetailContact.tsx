@@ -39,25 +39,16 @@ export function CandidateDetailContact({ vm, viewingCandidateDetail }: { vm: Can
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <div className="min-w-0">
                     <span className="text-slate-400 block text-[11px] font-medium">Full Name</span>
-                    <span className="font-bold text-slate-900">{viewingCandidateDetail.name}</span>
+                    <span className="font-bold text-slate-900 break-words">{viewingCandidateDetail.name}</span>
                   </div>
 
-                  <div>
-                    <span className="text-slate-400 block text-[11px] font-medium">Email Address</span>
-                    <span className="font-mono font-semibold text-slate-800">
-                      {unmaskedIds.has(viewingCandidateDetail.id)
-                        ? viewingCandidateDetail.email
-                        : maskEmail(viewingCandidateDetail.email)}
-                    </span>
-                  </div>
-
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-slate-400 block text-[11px] font-medium">Phone Number</span>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="font-mono font-semibold text-slate-800">
+                    <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                      <span className="font-mono font-semibold text-slate-800 whitespace-nowrap">
                         {unmaskedIds.has(viewingCandidateDetail.id)
                           ? viewingCandidateDetail.phone
                           : maskPhone(viewingCandidateDetail.phone)}
@@ -70,13 +61,22 @@ export function CandidateDetailContact({ vm, viewingCandidateDetail }: { vm: Can
                           }
                           showToast(`Initiating direct call to ${viewingCandidateDetail.name} (${viewingCandidateDetail.phone})...`)
                         }}
-                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-98"
+                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-98 shrink-0"
                         title={`Call ${viewingCandidateDetail.name}`}
                       >
                         <Phone className="w-3 h-3" />
                         <span>Call Candidate</span>
                       </a>
                     </div>
+                  </div>
+
+                  <div className="min-w-0 sm:col-span-2">
+                    <span className="text-slate-400 block text-[11px] font-medium">Email Address</span>
+                    <span className="font-mono font-semibold text-slate-800 break-all">
+                      {unmaskedIds.has(viewingCandidateDetail.id)
+                        ? viewingCandidateDetail.email
+                        : maskEmail(viewingCandidateDetail.email)}
+                    </span>
                   </div>
                 </div>
               </div>

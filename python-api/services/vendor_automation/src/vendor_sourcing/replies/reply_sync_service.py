@@ -256,7 +256,10 @@ def _upsert_candidate_and_link(
             fuzzy = next(
                 (
                     c
-                    for c in conn["candidates"].find({}, {"id": 1, "full_name": 1})
+                    for c in conn["candidates"].find(
+                        {"id": {"$exists": True, "$type": "number"}},
+                        {"id": 1, "full_name": 1},
+                    )
                     if str(c.get("full_name") or "").lower() == target_low
                 ),
                 None,

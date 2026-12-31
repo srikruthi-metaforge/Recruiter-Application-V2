@@ -16,6 +16,8 @@ import {
   ReportsPage,
   RequirementsPage,
   SentMailsPage,
+  BonvoiceSettingsPage,
+  ScreeningCallsPage,
   TeamsRecruitersPage,
   UserManagementPage,
 } from './lazyPages'
@@ -147,6 +149,32 @@ export function renderModulePage(props: ModulePageRouteProps) {
       )
     }
     return <SentMailsPage role={role} />
+  }
+
+  if (pageKey === 'Bonvoice Settings') {
+    if (role !== 'superadmin') {
+      return (
+        <div className="p-6">
+          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+            Bonvoice Settings is restricted to Super Admin only.
+          </div>
+        </div>
+      )
+    }
+    return <BonvoiceSettingsPage role={role} />
+  }
+
+  if (pageKey === 'Screening Calls') {
+    if (role !== 'superadmin' && role !== 'recruiter_manager') {
+      return (
+        <div className="p-6">
+          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+            Screening Calls is restricted to Super Admin and Recruiter Manager.
+          </div>
+        </div>
+      )
+    }
+    return <ScreeningCallsPage role={role} />
   }
 
   // Legacy History nav → Individual Performance Analytics (History UI removed).

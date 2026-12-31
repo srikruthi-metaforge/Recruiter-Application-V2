@@ -5,6 +5,7 @@ import { CandidateDetailDupHistory } from './CandidateDetailDupHistory'
 import { CandidateDetailFooter } from './CandidateDetailFooter'
 import { CandidateDetailLocationDocs } from './CandidateDetailLocationDocs'
 import { CandidateDetailProfile } from './CandidateDetailProfile'
+import { CandidateDetailScreening } from './CandidateDetailScreening'
 import { CandidateRepoVm } from './useCandidateRepository'
 
 export function CandidateDetailModal({ vm }: { vm: CandidateRepoVm }) {
@@ -45,6 +46,7 @@ export function CandidateDetailModal({ vm }: { vm: CandidateRepoVm }) {
         <div className="flex-1 min-h-0 p-6 overflow-y-auto space-y-4">
           <CandidateDetailDupHistory vm={vm} viewingCandidateDetail={viewingCandidateDetail} />
           <CandidateDetailContact vm={vm} viewingCandidateDetail={viewingCandidateDetail} />
+          <CandidateDetailScreening candidateId={viewingCandidateDetail.id} />
           <CandidateDetailProfile viewingCandidateDetail={viewingCandidateDetail} />
           <CandidateDetailLocationDocs vm={vm} viewingCandidateDetail={viewingCandidateDetail} />
         </div>

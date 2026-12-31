@@ -80,6 +80,9 @@ from services.outlook_resume_automation.router import (
 # --- Vendor sourcing automation service (mounted at /v1/vendor) ---
 from services.vendor_automation.api_server import app as vendor_app
 
+# --- Bonvoice screening call recording processor ---
+from services.screening_calls.router import router as screening_router
+
 configure_outlook_service(parse_resume_buffer)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -200,6 +203,10 @@ def health():
             "vendor_automation": {
                 "status": "ok",
                 "prefix": "/v1/vendor",
+            },
+            "screening_calls": {
+                "status": "ok",
+                "prefix": "/v1/screening",
             },
         },
     }
@@ -361,6 +368,9 @@ app.include_router(outlook_router, dependencies=[Depends(verify_api_key)])
 
 # Final ATS scoring engine
 app.include_router(final_ats_router, tags=["Final ATS"], dependencies=jd_deps)
+
+# 6. Bonvoice screening call recording processor
+app.include_router(screening_router, dependencies=jd_deps)
 
 # 5. Vendor sourcing automation (single port 8000, zero route collisions)
 app.mount("/v1/vendor", vendor_app)

@@ -34,6 +34,7 @@ services:
       PYTHON_API_PORT: "8000"
       METAFORGE_API_URL: http://backend:3001
       VENDOR_RESUME_STORAGE_DIR: /app/services/vendor_automation/data/resumes
+      SCREENING_RECORDINGS_DIR: /app/data/recordings
     expose:
       - "8000"
     volumes:
@@ -68,6 +69,7 @@ services:
       RESUME_PARSER_API_URL: http://python-api:8000
       JD_PARSER_API_URL: http://python-api:8000
       VENDOR_API_URL: http://python-api:8000/v1/vendor
+      SCREENING_RECORDINGS_DIR: /app/data/recordings
       STORAGE_ROOT: /data/storage
       # Demo seed is local-only; never enable in production deployments.
       SEED_ON_START: ${SEED_ON_START:-false}

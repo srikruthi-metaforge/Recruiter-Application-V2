@@ -2,10 +2,20 @@ import React from 'react'
 import { Eye, EyeOff, ShieldAlert } from 'lucide-react'
 import { checkDuplicateSubmission } from '../../../data/submissionsStore'
 import { maskEmail, maskPhone } from './masking'
+import { CandidateScreeningSummary } from '../../../services/screeningCalls.service'
+import { CandidateScreeningBadge } from './CandidateScreeningBadge'
 import { CandidateRepoItem } from './types'
 import { CandidateRepoVm } from './useCandidateRepository'
 
-export function CandidateTableRow({ item, vm }: { item: CandidateRepoItem; vm: CandidateRepoVm }) {
+export function CandidateTableRow({
+  item,
+  vm,
+  screeningSummary,
+}: {
+  item: CandidateRepoItem
+  vm: CandidateRepoVm
+  screeningSummary?: CandidateScreeningSummary
+}) {
   const {
     unmaskedIds,
     selectedIds,
@@ -56,6 +66,7 @@ export function CandidateTableRow({ item, vm }: { item: CandidateRepoItem; vm: C
           <span className="font-bold text-slate-900 text-xs group-hover:text-[#4F46E5] transition-colors">
             {item.name}
           </span>
+          <CandidateScreeningBadge summary={screeningSummary} />
           {dupCheck.isDuplicate && (
             <span
               className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 shrink-0 inline-flex items-center gap-1"

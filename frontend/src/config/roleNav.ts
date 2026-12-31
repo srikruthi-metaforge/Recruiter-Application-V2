@@ -30,6 +30,8 @@ export const ROLE_NAV: Record<Role, NavSection[]> = {
         // Company Analytics page is hidden for now. Restore with:
         // { key: 'Analytics', label: 'Analytics' },
         { key: 'Audit Logs', label: 'Audit Logs' },
+        { key: 'Screening Calls', label: 'Screening Calls' },
+        { key: 'Bonvoice Settings', label: 'Bonvoice Settings' },
       ],
     },
   ],
@@ -80,6 +82,7 @@ export const ROLE_NAV: Record<Role, NavSection[]> = {
         { key: 'Requirements', label: 'Requirements' },
         { key: 'Candidates', label: 'Add Candidates' },
         { key: 'Sent Mails', label: 'Sent Mails' },
+        { key: 'Screening Calls', label: 'Screening Calls' },
         { key: 'Reports', label: 'Reports' },
       ],
     },

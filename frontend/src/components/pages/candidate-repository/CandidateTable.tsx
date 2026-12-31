@@ -1,4 +1,9 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { getSessionUser } from '../../../store/session'
+import {
+  CandidateScreeningSummary,
+  screeningCallsService,
+} from '../../../services/screeningCalls.service'
 import { PaginationFooter } from '../../ui/PaginationFooter'
 import { CandidateTableRow } from './CandidateTableRow'
 import { CandidateRepoVm } from './useCandidateRepository'
@@ -18,6 +23,31 @@ export function CandidateTable({ vm }: { vm: CandidateRepoVm }) {
   } = vm
 
   const total = typeof totalItems === 'number' ? totalItems : filteredList.length
+
+  const [screeningMap, setScreeningMap] = useState<Record<string, CandidateScreeningSummary>>({})
+  const visibleIdsKey = paginatedRepoList.map(c => c.id).join(',')
+
+  useEffect(() => {
+    const role = String(getSessionUser()?.role || '').toLowerCase()
+    if (!['superadmin', 'recruiter_manager', 'lead', 'recruiter'].includes(role)) return
+    const ids = visibleIdsKey.split(',').filter(Boolean)
+    if (!ids.length) {
+      setScreeningMap({})
+      return
+    }
+    let active = true
+    screeningCallsService
+      .latestByCandidates(ids)
+      .then((res) => {
+        if (active) setScreeningMap(res.items || {})
+      })
+      .catch(() => {
+        /* ignore silently so repository stays fast */
+      })
+    return () => {
+      active = false
+    }
+  }, [visibleIdsKey])
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
@@ -66,7 +96,12 @@ export function CandidateTable({ vm }: { vm: CandidateRepoVm }) {
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs text-slate-700 font-medium">
             {paginatedRepoList.map(item => (
-              <CandidateTableRow key={item.id} item={item} vm={vm} />
+              <CandidateTableRow
+                key={item.id}
+                item={item}
+                vm={vm}
+                screeningSummary={screeningMap[item.id]}
+              />
             ))}
           </tbody>
         </table>

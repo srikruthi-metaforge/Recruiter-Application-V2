@@ -76,7 +76,11 @@ def _close_name_match(conn: Database, full_name: str, *, exclude_id: int | None 
     target = (full_name or "").strip().lower()
     if len(target) < 4:
         return None
-    for r in conn["candidates"].find({}, {"id": 1, "full_name": 1}, session=session):
+    for r in conn["candidates"].find(
+        {"id": {"$exists": True, "$type": "number"}},
+        {"id": 1, "full_name": 1},
+        session=session,
+    ):
         cid = int(r["id"])
         if exclude_id is not None and cid == exclude_id:
             continue

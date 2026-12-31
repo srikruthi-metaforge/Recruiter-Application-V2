@@ -69,3 +69,11 @@ export const SentMailsPage = dynamic(
   () => import('./sent-mails/SentMailsPage').then(m => m.SentMailsPage),
   { loading },
 )
+export const BonvoiceSettingsPage = dynamic(
+  () => import('./bonvoice-settings/BonvoiceSettingsPage').then(m => m.BonvoiceSettingsPage),
+  { loading },
+)
+export const ScreeningCallsPage = dynamic(
+  () => import('./screening-calls/ScreeningCallsPage').then(m => m.ScreeningCallsPage),
+  { loading },
+)
