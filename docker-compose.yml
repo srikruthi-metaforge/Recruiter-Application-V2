@@ -55,6 +55,8 @@ services:
       RESUME_PARSER_API_URL: http://python-api:8000
       JD_PARSER_API_URL: http://python-api:8000
       VENDOR_API_URL: http://python-api:8000/v1/vendor
+      VENDOR_RESUME_STORAGE_DIR: /app/services/vendor_automation/data/resumes
+      OUTLOOK_ATTACHMENT_STORAGE_DIR: /app/data/outlook_attachments
       SCREENING_RECORDINGS_DIR: /app/data/recordings
       STORAGE_ROOT: /data/storage
       # Demo seed is local-only; never enable in production deployments.
@@ -63,6 +65,8 @@ services:
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
     volumes:
       - app_storage:/data/storage
+      - python_api_data:/app/data:ro
+      - vendor_resumes:/app/services/vendor_automation/data/resumes:ro
     ports:
       - "3001:3001"
 

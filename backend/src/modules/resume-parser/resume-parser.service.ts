@@ -48,7 +48,9 @@ export class ResumeParserService implements OnModuleInit {
   private resumeParserApiUrl = '';
 
   onModuleInit() {
-    this.resumeParserApiUrl = String(process.env.RESUME_PARSER_API_URL || '')
+    this.resumeParserApiUrl = String(
+      process.env.RESUME_PARSER_API_URL || process.env.PYTHON_API_URL || '',
+    )
       .trim()
       .replace(/\/$/, '');
     if (this.resumeParserApiUrl) {
@@ -69,7 +71,9 @@ export class ResumeParserService implements OnModuleInit {
 
   private parserHeaders(): Record<string, string> {
     const headers: Record<string, string> = {};
-    const key = String(process.env.RESUME_PARSER_API_KEY || '').trim();
+    const key = String(
+      process.env.RESUME_PARSER_API_KEY || process.env.PYTHON_API_KEY || '',
+    ).trim();
     if (key) headers['X-API-Key'] = key;
     return headers;
   }

@@ -536,9 +536,129 @@ export class CandidatesService {
       this.resumeNameHints(doc),
       this.recruiterObjectId(doc),
     );
-    if (!found) return null;
-    await this.persistResumeLink(doc, found);
-    return found;
+    if (found) {
+      await this.persistResumeLink(doc, found);
+      return found;
+    }
+
+    // Fallback for Outlook-imported candidates whose file is in outlook_attachments.
+    const legacy = doc?.legacy && typeof doc.legacy === 'object' ? doc.legacy : {};
+    const outlookHash = String(legacy.outlookFileHash || '').trim();
+    if (outlookHash) {
+      const uploaderId =
+        this.recruiterObjectId(doc) ||
+        (currentUser?.id && Types.ObjectId.isValid(String(currentUser.id))
+          ? new Types.ObjectId(String(currentUser.id))
+          : currentUser?._id && Types.ObjectId.isValid(String(currentUser._id))
+            ? new Types.ObjectId(String(currentUser._id))
+            : null);
+      if (uploaderId) {
+        const linkedId = await this.linkOutlookAttachmentByHash({
+          orgId: doc.orgId,
+          uploaderId,
+          fileHash: outlookHash,
+          attachmentName: String(
+            legacy.outlookAttachmentName || doc.resumeFileName || 'resume.pdf',
+          ),
+        });
+        if (linkedId) {
+          const fromOutlook = await this.filesService.readableById(
+            currentUser,
+            String(linkedId),
+          );
+          if (fromOutlook) {
+            await this.persistResumeLink(doc, fromOutlook);
+            return fromOutlook;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Copies an Outlook attachment from OUTLOOK_ATTACHMENT_STORAGE_DIR into standard
+   * FileMetadata (SHA-256 deduplicated) so Candidate Repository Download works
+   * both locally and inside Docker.
+   */
+  private async linkOutlookAttachmentByHash(params: {
+    orgId: Types.ObjectId;
+    uploaderId: Types.ObjectId;
+    fileHash: string;
+    attachmentName: string;
+    mimeTypeHint?: string;
+  }): Promise<Types.ObjectId | null> {
+    if (!params.fileHash) return null;
+    try {
+      const db = this.candidateModel.db;
+      const att = await db
+        .collection('outlook_email_attachments')
+        .findOne({ file_hash: params.fileHash, storage_path: { $ne: null } });
+      if (!att?.storage_path) return null;
+
+      const allowedRoot = process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR
+        ? path.resolve(process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR)
+        : path.resolve(process.cwd(), '..', 'python-api', 'data', 'outlook_attachments');
+      const rawPath = String(att.storage_path);
+      let resolvedPath = path.resolve(rawPath);
+
+      // Handle cross-environment paths (e.g. Windows path read inside Linux Docker) by checking basename inside allowedRoot.
+      const rel = path.relative(allowedRoot, resolvedPath);
+      if (rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(resolvedPath)) {
+        const baseName = path.basename(rawPath.replace(/\\/g, '/'));
+        const candidateByName = this.findFileUnderDir(allowedRoot, baseName);
+        if (!candidateByName) return null;
+        resolvedPath = candidateByName;
+      }
+
+      if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+        return null;
+      }
+
+      const buffer = fs.readFileSync(resolvedPath);
+      const uploaded = await this.filesService.uploadFile(
+        { id: String(params.uploaderId), orgId: String(params.orgId) },
+        {
+          buffer,
+          originalname: params.attachmentName || String(att.attachment_name || 'resume.pdf'),
+          mimetype: String(
+            att.mime_type || params.mimeTypeHint || 'application/octet-stream',
+          ),
+          size: buffer.length,
+        },
+      );
+      if (uploaded?.id && Types.ObjectId.isValid(String(uploaded.id))) {
+        return new Types.ObjectId(String(uploaded.id));
+      }
+    } catch (err: any) {
+      console.warn(
+        `[OutlookImport] Could not attach FileMetadata for ${params.attachmentName}: ${err?.message || err}`,
+      );
+    }
+    return null;
+  }
+
+  private findFileUnderDir(rootDir: string, targetBaseName: string, depth = 0): string | null {
+    if (!targetBaseName || depth > 4 || !fs.existsSync(rootDir)) return null;
+    try {
+      const entries = fs.readdirSync(rootDir, { withFileTypes: true });
+      for (const entry of entries) {
+        const full = path.join(rootDir, entry.name);
+        if (entry.isFile() && entry.name === targetBaseName) {
+          const rel = path.relative(rootDir, full);
+          if (!rel.startsWith('..') && !path.isAbsolute(rel)) return full;
+        }
+      }
+      for (const entry of entries) {
+        if (entry.isDirectory()) {
+          const hit = this.findFileUnderDir(path.join(rootDir, entry.name), targetBaseName, depth + 1);
+          if (hit) return hit;
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 
   private async persistResumeLink(doc: CandidateDocument, file: { _id: any; originalName?: string }) {
@@ -985,46 +1105,13 @@ export class CandidatesService {
       : [];
 
     // Link stored Outlook attachment into standard FileMetadata so Candidate Repository Download works.
-    let resumeFileId: Types.ObjectId | null = null;
-    if (fileHash) {
-      try {
-        const db = this.candidateModel.db;
-        const att = await db
-          .collection('outlook_email_attachments')
-          .findOne({ file_hash: fileHash, storage_path: { $ne: null } });
-        if (att?.storage_path) {
-          const resolvedPath = path.resolve(String(att.storage_path));
-          const allowedRoot = process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR
-            ? path.resolve(process.env.OUTLOOK_ATTACHMENT_STORAGE_DIR)
-            : path.resolve(process.cwd(), '..', 'python-api', 'data', 'outlook_attachments');
-          const rel = path.relative(allowedRoot, resolvedPath);
-          if (
-            !rel.startsWith('..') &&
-            !path.isAbsolute(rel) &&
-            fs.existsSync(resolvedPath) &&
-            fs.statSync(resolvedPath).isFile()
-          ) {
-            const buffer = fs.readFileSync(resolvedPath);
-            const uploaded = await this.filesService.uploadFile(
-              { id: String(recruiter._id), orgId: String(orgId) },
-              {
-                buffer,
-                originalname: attachmentName,
-                mimetype: String(att.mime_type || payload?.mime_type || 'application/octet-stream'),
-                size: buffer.length,
-              },
-            );
-            if (uploaded?.id && Types.ObjectId.isValid(String(uploaded.id))) {
-              resumeFileId = new Types.ObjectId(String(uploaded.id));
-            }
-          }
-        }
-      } catch (err: any) {
-        console.warn(
-          `[OutlookImport] Could not attach FileMetadata for ${attachmentName}: ${err?.message || err}`,
-        );
-      }
-    }
+    const resumeFileId = await this.linkOutlookAttachmentByHash({
+      orgId,
+      uploaderId: new Types.ObjectId(String(recruiter._id)),
+      fileHash,
+      attachmentName,
+      mimeTypeHint: String(payload?.mime_type || ''),
+    });
 
     const candidateId = await this.generateCandidateId(orgId);
     const created = await this.candidateModel.create({

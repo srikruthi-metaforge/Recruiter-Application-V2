@@ -23,7 +23,9 @@ export class JdParserService implements OnModuleInit {
   private jdParserApiUrl = '';
 
   onModuleInit() {
-    this.jdParserApiUrl = String(process.env.JD_PARSER_API_URL || '')
+    this.jdParserApiUrl = String(
+      process.env.JD_PARSER_API_URL || process.env.PYTHON_API_URL || '',
+    )
       .trim()
       .replace(/\/$/, '');
     if (this.jdParserApiUrl) {
@@ -44,7 +46,9 @@ export class JdParserService implements OnModuleInit {
 
   private parserHeaders(): Record<string, string> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const key = String(process.env.JD_PARSER_API_KEY || '').trim();
+    const key = String(
+      process.env.JD_PARSER_API_KEY || process.env.PYTHON_API_KEY || '',
+    ).trim();
     if (key) headers['X-API-Key'] = key;
     return headers;
   }

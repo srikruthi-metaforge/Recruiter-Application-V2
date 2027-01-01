@@ -77,7 +77,8 @@ export function RecruiterDashboard({
   const currentUserName = propUserName || session?.name || 'Recruiter'
   const currentUserEmail = propUserEmail || session?.email || ''
   const sessionRole = String(session?.role || 'recruiter').toLowerCase()
-  const canDirectRevoke = ['superadmin', 'admin', 'devteam', 'lead'].includes(sessionRole)
+  const isOrgWideManager = ['admin', 'superadmin', 'devteam', 'recruiter_manager'].includes(sessionRole)
+  const canDirectRevoke = ['superadmin', 'admin', 'devteam', 'lead', 'recruiter_manager'].includes(sessionRole)
   const [recentActivityPageSize, setRecentActivityPageSize] = React.useState<number>(5)
   const [dbUsers, setDbUsers] = useState<any[]>([])
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false)
@@ -100,12 +101,14 @@ export function RecruiterDashboard({
     const targetName = (currentUserName || session?.name || 'Recruiter').toLowerCase()
     const targetEmail = (currentUserEmail || session?.email || '').toLowerCase()
 
-    // 1. Explicit activity logs matching user name or email
-    const explicitLogs = (activityLogs || []).filter(log => {
-      const matchName = log.userName && log.userName.toLowerCase().includes(targetName)
-      const matchEmail = targetEmail && log.userEmail && log.userEmail.toLowerCase().includes(targetEmail)
-      return matchName || matchEmail
-    })
+    // 1. Explicit activity logs (org-wide for Recruiter Manager / Admin oversight)
+    const explicitLogs = isOrgWideManager
+      ? (activityLogs || [])
+      : (activityLogs || []).filter(log => {
+          const matchName = log.userName && log.userName.toLowerCase().includes(targetName)
+          const matchEmail = targetEmail && log.userEmail && log.userEmail.toLowerCase().includes(targetEmail)
+          return matchName || matchEmail
+        })
 
     const me = {
       id: String(session?.id || '').trim(),
@@ -113,9 +116,10 @@ export function RecruiterDashboard({
       name: currentUserName || session?.name || '',
     }
 
-    // 2. Synthesize log items from candidate submissions performed by this recruiter
+    // 2. Synthesize log items from candidate submissions
     const submissionLogs: ActivityLogItem[] = submissions
       .filter(s =>
+        isOrgWideManager ||
         ownsByRecruiter(
           { id: (s as any).recruiterId, email: (s as any).recruiterEmail, name: s.recruiter },
           me,
@@ -141,6 +145,7 @@ export function RecruiterDashboard({
     // 3. Synthesize log items from interview tracking
     const interviewLogs: ActivityLogItem[] = interviews
       .filter(i =>
+        isOrgWideManager ||
         ownsByRecruiter(
           { id: (i as any).recruiterId, email: (i as any).recruiterEmail, name: i.recruiter },
           me,
@@ -172,10 +177,10 @@ export function RecruiterDashboard({
       seen.add(key)
       return true
     })
-  }, [activityLogs, submissions, interviews, currentUserName, currentUserEmail])
+  }, [activityLogs, submissions, interviews, currentUserName, currentUserEmail, isOrgWideManager])
   const [selectedReqForDetail, setSelectedReqForDetail] = useState<Requirement | null>(null)
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
-  const isLeadOrAdmin = ['lead', 'admin', 'superadmin', 'devteam'].includes(sessionRole)
+  const isLeadOrAdmin = ['lead', 'admin', 'superadmin', 'devteam', 'recruiter_manager'].includes(sessionRole)
   const [isAssignMyselfChecked, setIsAssignMyselfChecked] = useState(!isLeadOrAdmin)
   const [selectedRecruiterNames, setSelectedRecruiterNames] = useState<Set<string>>(new Set())
   const [recruiterSearchQuery, setRecruiterSearchQuery] = useState('')
@@ -244,8 +249,8 @@ export function RecruiterDashboard({
         ((!r.owner || r.owner === 'Unassigned') && ids.length === 0)
       if (isUnassigned) return false
 
-      // Admin / SA / Dev: org-wide assigned requirements (oversight).
-      if (['admin', 'superadmin', 'devteam'].includes(sessionRole)) {
+      // Admin / SA / Dev / Recruiter Manager: org-wide assigned requirements (oversight).
+      if (isOrgWideManager) {
         return ids.length > 0 || r.assignmentStatus === 'Assigned'
       }
 
@@ -256,21 +261,23 @@ export function RecruiterDashboard({
       if (myUserId && ids.some((id: string) => id === myUserId)) return true
       return requirementAssignedToRecruiter(r as any, meIdentity)
     })
-  }, [requirements, myUserId, meIdentity, sessionRole])
+  }, [requirements, myUserId, meIdentity, isOrgWideManager])
 
   const mySubmissions = useMemo(
     () =>
-      submissions.filter(s =>
-        ownsByRecruiter(
-          {
-            id: (s as any).recruiterId,
-            email: (s as any).recruiterEmail,
-            name: s.recruiter,
-          },
-          meIdentity,
-        ),
-      ),
-    [submissions, meIdentity],
+      isOrgWideManager
+        ? submissions
+        : submissions.filter(s =>
+            ownsByRecruiter(
+              {
+                id: (s as any).recruiterId,
+                email: (s as any).recruiterEmail,
+                name: s.recruiter,
+              },
+              meIdentity,
+            ),
+          ),
+    [submissions, meIdentity, isOrgWideManager],
   )
 
   /**
@@ -282,17 +289,19 @@ export function RecruiterDashboard({
 
   const myInterviews = useMemo(
     () =>
-      interviews.filter(i =>
-        ownsByRecruiter(
-          {
-            id: (i as any).recruiterId,
-            email: (i as any).recruiterEmail,
-            name: i.recruiter,
-          },
-          meIdentity,
-        ),
-      ),
-    [interviews, meIdentity],
+      isOrgWideManager
+        ? interviews
+        : interviews.filter(i =>
+            ownsByRecruiter(
+              {
+                id: (i as any).recruiterId,
+                email: (i as any).recruiterEmail,
+                name: i.recruiter,
+              },
+              meIdentity,
+            ),
+          ),
+    [interviews, meIdentity, isOrgWideManager],
   )
 
   const myOnboardingSubmissions = useMemo(
@@ -305,6 +314,7 @@ export function RecruiterDashboard({
   const kpiInterviewsCount = myInterviews.length
   const kpiOnboardingCount = myOnboardingSubmissions.length
   const myRepositoryCount = useMemo(() => {
+    if (isOrgWideManager) return (candidates || []).length
     if (typeof myCandidatesCount === 'number') return myCandidatesCount
     return (candidates || []).filter(c =>
       ownsByRecruiter(
@@ -315,7 +325,7 @@ export function RecruiterDashboard({
         meIdentity,
       ),
     ).length
-  }, [candidates, meIdentity, myCandidatesCount])
+  }, [candidates, meIdentity, myCandidatesCount, isOrgWideManager])
 
   const handleOpenInlineCandidateRepo = (reqId: string) => {
     setInlineReqId(reqId)

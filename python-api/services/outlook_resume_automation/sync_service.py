@@ -159,20 +159,54 @@ class OutlookResumeSyncService:
             raise OutlookAuthError(f"Failed to acquire Microsoft Graph token: {err}", status_code=401)
         return str(access_token)
 
+    _IMAGE_EXTENSIONS = frozenset({
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg", ".ico", ".tiff", ".tif",
+    })
+
     def _safe_storage_path(
         self,
         recruiter_id: str,
         connection_id: int,
         email_id: int,
         safe_filename: str,
+        file_hash: str = "",
     ) -> Path:
         base_dir = Path(self.settings.attachment_storage_dir).resolve()
         safe_rec = "".join(c if c.isalnum() or c in "-_" else "_" for c in recruiter_id)
         target_dir = (base_dir / safe_rec / str(connection_id)).resolve()
         target_dir.mkdir(parents=True, exist_ok=True)
-        target_path = (target_dir / f"{email_id}_{safe_filename}").resolve()
+        # Name by SHA-256 prefix when available so the same bytes are never written twice.
+        prefix = file_hash[:16] if file_hash else str(email_id)
+        target_path = (target_dir / f"{prefix}_{safe_filename}").resolve()
         if not str(target_path).startswith(str(base_dir)):
             raise ValueError("Resolved attachment path escaped storage root.")
+        return target_path
+
+    def _write_deduplicated_attachment(
+        self,
+        *,
+        recruiter_id: str,
+        connection_id: int,
+        email_id: int,
+        safe_filename: str,
+        file_hash: str,
+        content: bytes,
+        existing_storage_path: Optional[str] = None,
+    ) -> Path:
+        # Reuse existing file across recruiters/mailboxes when exact SHA-256 already exists on disk.
+        if existing_storage_path:
+            existing_p = Path(existing_storage_path)
+            if existing_p.exists() and existing_p.is_file():
+                return existing_p
+        target_path = self._safe_storage_path(
+            recruiter_id,
+            connection_id,
+            email_id,
+            safe_filename,
+            file_hash=file_hash,
+        )
+        if not target_path.exists():
+            target_path.write_bytes(content)
         return target_path
 
     def _normalize_since_iso(self, raw: str) -> str:
@@ -1037,14 +1071,25 @@ class OutlookResumeSyncService:
                 uow.dedup.release_reservation(validation.sha256_hash)
                 counts["non_resumes_skipped"] += 1
                 stored_path: Optional[str] = None
-                if classification == ClassificationStatus.REVIEW_REQUIRED:
-                    review_path = self._safe_storage_path(
-                        conn.metaforge_recruiter_id,
-                        conn.id,
-                        email_rec_id,
-                        validation.safe_filename,
+                ext_lower = str(validation.extension or Path(validation.safe_filename).suffix).lower()
+                if (
+                    classification == ClassificationStatus.REVIEW_REQUIRED
+                    and not validation.is_scanned_or_image
+                    and ext_lower not in self._IMAGE_EXTENSIONS
+                ):
+                    existing_att = uow.db["outlook_email_attachments"].find_one(
+                        {"file_hash": validation.sha256_hash, "storage_path": {"$ne": None}},
+                        {"storage_path": 1},
                     )
-                    review_path.write_bytes(content)
+                    review_path = self._write_deduplicated_attachment(
+                        recruiter_id=conn.metaforge_recruiter_id,
+                        connection_id=conn.id,
+                        email_id=email_rec_id,
+                        safe_filename=validation.safe_filename,
+                        file_hash=validation.sha256_hash,
+                        content=content,
+                        existing_storage_path=(existing_att or {}).get("storage_path"),
+                    )
                     stored_path = str(review_path)
                 uow.attachments.update_processing_result(
                     att_rec.id,
@@ -1063,13 +1108,31 @@ class OutlookResumeSyncService:
                 )
                 continue
 
-            storage_path = self._safe_storage_path(
-                conn.metaforge_recruiter_id,
-                conn.id,
-                email_rec_id,
-                validation.safe_filename,
+            existing_att = uow.db["outlook_email_attachments"].find_one(
+                {"file_hash": validation.sha256_hash, "storage_path": {"$ne": None}},
+                {"storage_path": 1},
             )
-            storage_path.write_bytes(content)
+            storage_path = self._write_deduplicated_attachment(
+                recruiter_id=conn.metaforge_recruiter_id,
+                connection_id=conn.id,
+                email_id=email_rec_id,
+                safe_filename=validation.safe_filename,
+                file_hash=validation.sha256_hash,
+                content=content,
+                existing_storage_path=(existing_att or {}).get("storage_path"),
+            )
+            # Persist storage_path & file_hash BEFORE calling backend /outlook-import
+            # so NestJS can find the file and link candidates.resumeFileId immediately!
+            uow.attachments.update_processing_result(
+                att_rec.id,
+                processing_status=ProcessingStatus.PARSER_PENDING,
+                validation_status=validation.status_code,
+                actual_size=validation.size_bytes,
+                file_hash=validation.sha256_hash,
+                storage_path=str(storage_path),
+                classification=ClassificationStatus.RESUME,
+                classification_reason=cls_reason,
+            )
 
             parser_res = self.parser_client.parse_resume(
                 filename=validation.safe_filename,

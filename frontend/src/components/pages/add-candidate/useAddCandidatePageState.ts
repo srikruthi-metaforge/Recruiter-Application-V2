@@ -1,6 +1,6 @@
 import type { AddCandidatePageProps } from './preamble'
 import { checkDuplicateSubmission, DuplicateCheckResult } from '../../../data/submissionsStore'
-import { getSavedDrafts, SavedDraftItem } from '../../../data/savedDraftsStore'
+import { fetchSavedDrafts, getSavedDrafts, SavedDraftItem } from '../../../data/savedDraftsStore'
 import { candidatesService } from '../../../services/workspace.service'
 import {
   CANDIDATE_FORM_SESSION_KEY,
@@ -203,9 +203,19 @@ export function useAddCandidatePageState(props: AddCandidatePageProps) {
     candidate?: any
   }>({ isDuplicate: false })
 
-  // Rehydrate Saved for Later drafts from localStorage after refresh / remount.
+  // Rehydrate Saved for Later drafts from MongoDB (auto-migrates legacy localStorage once).
   useEffect(() => {
-    setDraftsList(getSavedDrafts())
+    let active = true
+    fetchSavedDrafts()
+      .then((items) => {
+        if (active) setDraftsList(items)
+      })
+      .catch(() => {
+        // Keep current in-memory list if request fails transiently
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
   useEffect(() => {

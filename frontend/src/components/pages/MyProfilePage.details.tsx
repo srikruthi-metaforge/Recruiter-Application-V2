@@ -204,12 +204,12 @@ export function ChangePasswordCard({
           <div className="flex items-center gap-3">
             <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse shrink-0" />
             <div>
-              <div className="text-xs font-bold text-slate-900">Email OTP Login Enabled</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Primary login uses verification codes sent directly to your work email.</div>
+              <div className="text-xs font-bold text-slate-900">Email &amp; Password Login Active</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Sign in using your work email and password (no OTP required).</div>
             </div>
           </div>
           <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-3 py-1 rounded-xl border border-purple-200/80 shrink-0">
-            Password Fallback Supported
+            Secure Session
           </span>
         </div>
       ) : (

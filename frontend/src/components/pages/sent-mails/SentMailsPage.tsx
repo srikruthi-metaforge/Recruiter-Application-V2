@@ -60,7 +60,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export function SentMailsPage({ role }: SentMailsPageProps) {
-  const isSuperAdmin = role === 'superadmin'
+  const isSuperAdmin = role === 'superadmin' || role === 'recruiter_manager'
 
   const [data, setData] = useState<SentMailsResponse>({
     items: [],

@@ -181,8 +181,10 @@ export function useRequirementsPageState(props: RequirementsPageProps) {
     const session = getSessionUser()
     if (session?.name) return session.name
     if (role === 'superadmin') return 'Super Admin'
+    if (role === 'devteam') return 'Dev Team'
     if (role === 'admin') return 'Admin'
     if (role === 'lead') return 'Team Lead'
+    if (role === 'recruiter_manager') return 'Recruiter Manager'
     if (role === 'recruiter') return 'Recruiter'
     return 'User'
   }, [role])

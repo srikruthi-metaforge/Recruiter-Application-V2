@@ -52,12 +52,17 @@ export function useAddCandidatePageHandlers2(s: AddCandidateVmState) {
     }
   }
 
-  const handleDeleteDraft = (id: string, e: React.MouseEvent) => {
+  const handleDeleteDraft = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    const updated = removeSavedDraft(id)
-    setDraftsList(updated)
-    setToastMsg('Draft removed from Saved for Later.')
-    setTimeout(() => setToastMsg(null), 3000)
+    try {
+      const updated = await removeSavedDraft(id)
+      setDraftsList(updated)
+      setToastMsg('Draft removed from Saved for Later.')
+      setTimeout(() => setToastMsg(null), 3000)
+    } catch (err) {
+      setToastMsg(apiErrorMessage(err) || 'Failed to delete draft.')
+      setTimeout(() => setToastMsg(null), 4000)
+    }
   }
 
   const handleDirectSubmitDraft = async (draft: SavedDraftItem, e: React.MouseEvent) => {
@@ -102,7 +107,7 @@ export function useAddCandidatePageHandlers2(s: AddCandidateVmState) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('workspace_refresh'))
       }
-      setDraftsList(removeSavedDraft(draft.id))
+      setDraftsList(await removeSavedDraft(draft.id))
       setShowSuccessToast(true)
       setTimeout(() => setShowSuccessToast(false), 3000)
     } catch (err) {

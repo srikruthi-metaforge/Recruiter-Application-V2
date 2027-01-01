@@ -23,6 +23,7 @@ import { FilesModule } from './modules/files/files.module';
 import { AIModule } from './modules/ai/ai.module';
 import { BlacklistModule } from './modules/candidate-blacklist/candidate-blacklist.module';
 import { SavedSearchesModule } from './modules/saved-searches/saved-searches.module';
+import { SavedDraftsModule } from './modules/saved-drafts/saved-drafts.module';
 import { EmailTemplatesModule } from './modules/email-templates/email-templates.module';
 import { MailModule } from './modules/mail/mail.module';
 import { RedisModule } from './modules/redis/redis.module';
@@ -318,6 +319,7 @@ import {
     AIModule,
     BlacklistModule,
     SavedSearchesModule,
+    SavedDraftsModule,
     EmailTemplatesModule,
     MailModule,
     WorkspaceModule,

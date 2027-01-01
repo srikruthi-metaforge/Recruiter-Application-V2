@@ -11,7 +11,12 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as path from 'path';
 import { Requirement, RequirementDocument } from '../requirements/schemas/requirement.schema';
+import { Candidate, CandidateDocument } from '../candidates/schemas/candidate.schema';
+import { FilesService } from '../files/files.service';
 
 export interface VendorPayload {
   company_name: string;
@@ -33,6 +38,8 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(Requirement.name) private readonly reqModel: Model<RequirementDocument>,
+    @InjectModel(Candidate.name) private readonly candidateModel: Model<CandidateDocument>,
+    private readonly filesService: FilesService,
   ) {}
 
   onModuleInit() {
@@ -76,6 +83,9 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
       if (newCount > 0) {
         this.logger.log(`Scheduled vendor reply sync completed: ${newCount} new/updated.`);
       }
+      await this.syncVendorCandidatesToRepository().catch((syncErr) => {
+        this.logger.warn(`Vendor-to-repository candidate sync failed: ${(syncErr as Error).message}`);
+      });
     } catch (err) {
       this.logger.warn(`Scheduled vendor reply sync skipped/failed: ${(err as Error).message}`);
     } finally {
@@ -393,29 +403,10 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
     const commMap = new Map<number, any>();
     for (const c of commLogs) commMap.set(Number(c.id), c);
 
-    // Super Admin sees ALL; Recruiter Manager sees ONLY their own dispatches and replies to them.
-    const dispatches = isSuperAdmin
-      ? rawDispatches
-      : rawDispatches.filter((d) => {
-          const c = commMap.get(Number(d.comm_log_id));
-          const fromE = String(c?.from_email || d.sent_by || '').trim().toLowerCase();
-          const byE = String(d.sent_by || c?.sent_by || '').trim().toLowerCase();
-          return Boolean(userEmail) && (fromE === userEmail || byE === userEmail);
-        });
+    // Both Super Admin and Recruiter Manager share the full org-wide vendor view.
+    const dispatches = rawDispatches;
 
-    const allowedDispatchIds = new Set(dispatches.map((d) => Number(d.id)));
-    const allowedConvIds = new Set(
-      dispatches
-        .map((d) => String(d.conversation_id || commMap.get(Number(d.comm_log_id))?.conversation_id || '').trim())
-        .filter(Boolean),
-    );
-    const replies = isSuperAdmin
-      ? rawReplies
-      : rawReplies.filter((r) => {
-          if (r.dispatch_id != null && allowedDispatchIds.has(Number(r.dispatch_id))) return true;
-          if (r.conversation_id && allowedConvIds.has(String(r.conversation_id).trim())) return true;
-          return false;
-        });
+    const replies = rawReplies;
 
     const replyIds = replies.map((r) => r.id).filter((id) => id != null);
     const resumeFiles = replyIds.length
@@ -558,24 +549,8 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
     const page = Math.max(1, Number(query?.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query?.limit) || 25));
 
-    // Base scope filter: superadmin sees ALL; recruiter_manager sees ONLY own mails (server-enforced).
+    // Both Super Admin and Recruiter Manager see ALL org vendor dispatches and replies.
     const scopeFilter: Record<string, any> = {};
-    if (!isSuperAdmin) {
-      if (!userEmail) {
-        return {
-          items: [],
-          total: 0,
-          page,
-          limit,
-          counts: { total: 0, sent: 0, failed: 0, pending: 0 },
-          senders: [],
-          vendors: [],
-          isSuperAdmin: false,
-        };
-      }
-      const rx = new RegExp(`^${this.escapeRegex(userEmail)}$`, 'i');
-      scopeFilter.$or = [{ from_email: rx }, { sent_by: rx }];
-    }
 
     // Fetch all scoped communication_logs (counts + filter metadata) then apply optional filters.
     const allScopedLogs = await this.col('communication_logs')
@@ -707,7 +682,7 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
     // Apply optional query filters (after scoping)
     const statusFilter = String(query?.status || '').trim().toUpperCase();
     const vendorIdFilter = query?.vendorId && !Number.isNaN(Number(query.vendorId)) ? Number(query.vendorId) : null;
-    const fromEmailFilter = isSuperAdmin ? String(query?.fromEmail || '').trim().toLowerCase() : '';
+    const fromEmailFilter = String(query?.fromEmail || '').trim().toLowerCase();
     const searchLow = String(query?.search || '').trim().toLowerCase();
     const dateFromMs = query?.dateFrom ? Date.parse(`${query.dateFrom}T00:00:00Z`) : NaN;
     const dateToMs = query?.dateTo ? Date.parse(`${query.dateTo}T23:59:59.999Z`) : NaN;
@@ -751,7 +726,7 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
       page,
       limit,
       counts,
-      senders: isSuperAdmin ? Array.from(senderSet).sort() : [userEmail].filter(Boolean),
+      senders: Array.from(senderSet).sort(),
       vendors: allVendors
         .filter((v) => vendorIdSet.has(Number(v.id)))
         .map((v) => ({ id: Number(v.id), company_name: String(v.company_name || 'Vendor') })),
@@ -761,15 +736,8 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
 
   async retryDispatch(commLogId: number, user: any) {
     const role = String(user?.role || '').trim().toLowerCase();
-    const userEmail = String(user?.email || '').trim().toLowerCase();
-    if (role !== 'superadmin') {
-      const log = await this.col('communication_logs').findOne({ id: Number(commLogId) });
-      if (!log) throw new NotFoundException('Sent mail record not found.');
-      const ownerFrom = String(log.from_email || '').trim().toLowerCase();
-      const ownerBy = String(log.sent_by || '').trim().toLowerCase();
-      if (userEmail !== ownerFrom && userEmail !== ownerBy) {
-        throw new ForbiddenException('You can only retry mails that you sent.');
-      }
+    if (role !== 'superadmin' && role !== 'recruiter_manager') {
+      throw new ForbiddenException('Only Super Admin and Recruiter Manager can retry vendor dispatches.');
     }
     return this.callVendorApi('/dispatch/retry', {
       method: 'POST',
@@ -787,10 +755,390 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
     }
     this.isSyncingReplies = true;
     try {
-      return await this.callVendorApi('/replies/sync', { method: 'POST' });
+      const res = await this.callVendorApi('/replies/sync', { method: 'POST' });
+      const repoSync = await this.syncVendorCandidatesToRepository().catch((syncErr) => {
+        this.logger.warn(`Vendor-to-repository candidate sync failed: ${(syncErr as Error).message}`);
+        return null;
+      });
+      return repoSync ? { ...res, repository_sync: repoSync } : res;
     } finally {
       this.isSyncingReplies = false;
     }
+  }
+
+  private get vendorResumeRoot(): string {
+    return process.env.VENDOR_RESUME_STORAGE_DIR
+      ? path.resolve(process.env.VENDOR_RESUME_STORAGE_DIR)
+      : path.resolve(process.cwd(), '..', 'python-api', 'services', 'vendor_automation', 'data', 'resumes');
+  }
+
+  private resolveVendorResumePath(rawStoredPath?: string | null, originalFilename?: string | null, sha256?: string | null): string | null {
+    const root = this.vendorResumeRoot;
+    if (rawStoredPath) {
+      const abs = path.resolve(String(rawStoredPath));
+      const rel = path.relative(root, abs);
+      if (!rel.startsWith('..') && !path.isAbsolute(rel) && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+        return abs;
+      }
+      const base = path.basename(String(rawStoredPath).replace(/\\/g, '/'));
+      const candidate = path.join(root, base);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    }
+    if (sha256 && originalFilename) {
+      const ext = path.extname(String(originalFilename)).toLowerCase();
+      const byHash = path.join(root, `${sha256}${ext}`);
+      if (fs.existsSync(byHash) && fs.statSync(byHash).isFile()) {
+        return byHash;
+      }
+    }
+    if (originalFilename) {
+      const byName = path.join(root, path.basename(String(originalFilename)));
+      if (fs.existsSync(byName) && fs.statSync(byName).isFile()) {
+        return byName;
+      }
+    }
+    return null;
+  }
+
+  private async nextPortalCandidateId(orgId: Types.ObjectId): Promise<string> {
+    const counters = this.col('counters');
+    const counterKey = `candidateId:${orgId.toString()}`;
+    const existing = await counters.findOne({ _id: counterKey as any });
+    if (!existing) {
+      const rows = await this.candidateModel
+        .find({ orgId, deletedAt: null })
+        .select('candidateId')
+        .lean()
+        .exec();
+      let maxSeq = 0;
+      for (const row of rows as Array<{ candidateId?: string }>) {
+        const m = String(row.candidateId || '').match(/(\d+)$/);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+        }
+      }
+      await counters.updateOne(
+        { _id: counterKey as any },
+        { $setOnInsert: { seq: maxSeq } },
+        { upsert: true },
+      );
+    }
+    const res = await counters.findOneAndUpdate(
+      { _id: counterKey as any },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: 'after' as any },
+    );
+    const doc = (res as any)?.value ?? res;
+    return String(Number(doc?.seq || 1));
+  }
+
+  private parseVendorSkills(raw: any): string[] {
+    if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean).slice(0, 60);
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map((x) => String(x).trim()).filter(Boolean).slice(0, 60);
+      } catch {
+        return raw.split(/[,;\n|]/).map((s) => s.trim()).filter(Boolean).slice(0, 60);
+      }
+    }
+    return [];
+  }
+
+  private last10Digits(phone?: string | null): string {
+    const digits = String(phone || '').replace(/\D/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  }
+
+  /**
+   * Idempotently syncs parsed vendor candidates (numeric `id`, no `orgId`) into
+   * the portal Candidate Repository (`orgId`, `deletedAt: null`) using 3-layer
+   * dedup: SHA-256 file hash -> normalized email -> last-10-digit phone.
+   * Existing candidates are NEVER duplicated; only a reference note + vendorRefs
+   * link is added once per replyId.
+   */
+  async syncVendorCandidatesToRepository(): Promise<{
+    checked: number;
+    created: number;
+    linked: number;
+    alreadySynced: number;
+    skipped: number;
+  }> {
+    const stats = { checked: 0, created: 0, linked: 0, alreadySynced: 0, skipped: 0 };
+
+    const vendorCandidates = await this.col('candidates')
+      .find({ id: { $exists: true, $type: 'number' } })
+      .sort({ id: 1 })
+      .toArray();
+    if (!vendorCandidates.length) return stats;
+
+    // Build lookup maps using exact vendor pipeline join collections:
+    // candidates.id -> requirement_candidates.candidate_id -> requirement_candidate_sources.requirement_candidate_id -> vendor_resume_files.id
+    const [reqLinks, reqSources, vendors, resumeFiles] = await Promise.all([
+      this.col('requirement_candidates').find({}).sort({ id: 1 }).toArray(),
+      this.col('requirement_candidate_sources').find({}).sort({ id: -1 }).toArray(),
+      this.col('vendors').find({}).toArray(),
+      this.col('vendor_resume_files').find({}).sort({ id: -1 }).toArray(),
+    ]);
+    const vendorMap = new Map<number, string>();
+    for (const v of vendors) vendorMap.set(Number(v.id), String(v.company_name || 'Vendor'));
+
+    const rcByCand = new Map<number, any>();
+    for (const rc of reqLinks) {
+      const cid = Number(rc.candidate_id);
+      if (!rcByCand.has(cid)) rcByCand.set(cid, rc);
+    }
+
+    const rcsByRcId = new Map<number, any>();
+    for (const rcs of reqSources) {
+      const rcid = Number(rcs.requirement_candidate_id);
+      if (Number.isFinite(rcid) && !rcsByRcId.has(rcid)) rcsByRcId.set(rcid, rcs);
+    }
+
+    const rfById = new Map<number, any>();
+    for (const rf of resumeFiles) {
+      if (rf.id != null) rfById.set(Number(rf.id), rf);
+    }
+
+    // Resolve default org from existing requirements or first organization doc (no hardcoded orgId).
+    const firstOrg = await this.col('organizations').findOne({}, { projection: { _id: 1 } });
+    const defaultOrgId = firstOrg?._id ? new Types.ObjectId(String(firstOrg._id)) : null;
+
+    // Cache one uploader user per orgId for filesService.uploadFile.
+    const uploaderByOrg = new Map<string, Types.ObjectId>();
+    const getUploader = async (orgId: Types.ObjectId): Promise<Types.ObjectId | null> => {
+      const key = orgId.toString();
+      if (uploaderByOrg.has(key)) return uploaderByOrg.get(key)!;
+      const usr = await this.col('users').findOne(
+        { orgId, role: { $in: ['superadmin', 'recruiter_manager', 'admin'] }, deletedAt: null },
+        { projection: { _id: 1 } },
+      );
+      if (!usr?._id) return null;
+      const uid = new Types.ObjectId(String(usr._id));
+      uploaderByOrg.set(key, uid);
+      return uid;
+    };
+
+    for (const vc of vendorCandidates) {
+      stats.checked += 1;
+      const vcId = Number(vc.id);
+      const rc = rcByCand.get(vcId);
+      const rcs = rc?.id != null ? rcsByRcId.get(Number(rc.id)) : undefined;
+      const rf = rcs?.attachment_id != null ? rfById.get(Number(rcs.attachment_id)) : undefined;
+      const reqCode = String(rc?.requirement_id || rf?.requirement_id || '').trim();
+      const vendorId = rf?.vendor_id != null ? Number(rf.vendor_id) : null;
+      const vendorName =
+        (vendorId != null && vendorMap.get(vendorId)) ||
+        String(rc?.source_label || '').trim() ||
+        'Vendor';
+      const replyId = rf?.reply_id != null ? Number(rf.reply_id) : null;
+
+      // Resolve org from matching requirement, fallback to active organization.
+      let orgId = defaultOrgId;
+      if (reqCode) {
+        const reqDoc = await this.reqModel
+          .findOne({ reqCode, deletedAt: null })
+          .select('orgId')
+          .lean()
+          .exec();
+        if (reqDoc?.orgId) orgId = new Types.ObjectId(String(reqDoc.orgId));
+      }
+      if (!orgId) {
+        stats.skipped += 1;
+        continue;
+      }
+
+      // Resolve resume file metadata + disk path if available.
+      const origFilename = String(rf?.original_filename || '').trim() || null;
+      const diskPath = this.resolveVendorResumePath(
+        rf?.stored_path,
+        origFilename,
+        rf?.sha256 || rf?.file_hash,
+      );
+      let fileBuffer: Buffer | null = null;
+      let fileSha256: string | null = null;
+      if (diskPath) {
+        try {
+          fileBuffer = fs.readFileSync(diskPath);
+          fileSha256 = crypto.createHash('sha256').update(fileBuffer).digest('hex');
+        } catch {
+          fileBuffer = null;
+          fileSha256 = null;
+        }
+      }
+
+      const fullName = String(vc.full_name || vc.name || '').trim();
+      const emailNorm = String(vc.email_normalized || vc.email || '').trim().toLowerCase();
+      const phoneRaw = String(vc.phone_e164 || vc.phone || '').trim();
+      const phone10 = this.last10Digits(phoneRaw);
+
+      if (!fullName && !emailNorm && !phone10) {
+        stats.skipped += 1;
+        continue;
+      }
+
+      // 3-layer dedup strictly against portal candidates (orgId present, deletedAt: null).
+      let existingPortal: any = null;
+      let matchedBy: 'sha256' | 'email' | 'phone' | null = null;
+
+      // 1) SHA-256 file hash
+      if (fileSha256) {
+        const meta = await this.col('file_metadata').findOne(
+          { orgId, checksumSha256: fileSha256, deletedAt: null },
+          { projection: { _id: 1 } },
+        );
+        if (meta?._id) {
+          existingPortal = await this.candidateModel
+            .findOne({ orgId, deletedAt: null, resumeFileId: meta._id })
+            .exec();
+          if (existingPortal) matchedBy = 'sha256';
+        }
+      }
+
+      // 2) Normalized email
+      if (!existingPortal && emailNorm) {
+        existingPortal = await this.candidateModel
+          .findOne({ orgId, deletedAt: null, email: emailNorm })
+          .exec();
+        if (existingPortal) matchedBy = 'email';
+      }
+
+      // 3) Last 10 digits of phone (ignores +91, spaces, dashes)
+      if (!existingPortal && phone10 && phone10.length === 10) {
+        const portalRows = await this.candidateModel
+          .find({ orgId, deletedAt: null, phone: { $exists: true, $nin: ['', null] } })
+          .select('_id candidateId name email phone notes legacy resumeFileId')
+          .exec();
+        for (const p of portalRows) {
+          if (this.last10Digits((p as any).phone) === phone10) {
+            existingPortal = p;
+            matchedBy = 'phone';
+            break;
+          }
+        }
+      }
+
+      const refKey = replyId != null ? `reply:${replyId}` : `vc:${vcId}:${reqCode}`;
+      const refEntry = {
+        refKey,
+        vendorCandidateId: vcId,
+        replyId,
+        requirementId: reqCode || null,
+        vendorName,
+        matchedBy: matchedBy || 'new',
+        linkedAt: new Date().toISOString(),
+      };
+      const noteTag = `Vendor Ref: CAND-${vcId}${reqCode ? `, Req ${reqCode}` : ''}`;
+
+      if (existingPortal) {
+        const legacy = existingPortal.legacy && typeof existingPortal.legacy === 'object'
+          ? { ...existingPortal.legacy }
+          : {};
+        const refs: any[] = Array.isArray(legacy.vendorRefs) ? [...legacy.vendorRefs] : [];
+        const alreadyLinked = refs.some((r) => r?.refKey === refKey);
+        if (alreadyLinked) {
+          // Ensure vendor candidate back-pointer is set even if already linked.
+          if (String(vc.portalCandidateId || '') !== String(existingPortal._id)) {
+            await this.col('candidates').updateOne(
+              { id: vcId },
+              { $set: { portalCandidateId: String(existingPortal._id), portalCandidateCode: String(existingPortal.candidateId || '') } },
+            );
+          }
+          stats.alreadySynced += 1;
+          continue;
+        }
+        refs.push(refEntry);
+        legacy.vendorRefs = refs;
+        const extraNote = `Also received from Vendor Reply (${vendorName}, ${noteTag}). Matched by ${matchedBy}.`;
+        const currentNotes = String(existingPortal.notes || '').trim();
+        const nextNotes = currentNotes.includes(noteTag)
+          ? currentNotes
+          : (currentNotes ? `${currentNotes}\n${extraNote}` : extraNote);
+
+        await this.candidateModel.updateOne(
+          { _id: existingPortal._id },
+          { $set: { notes: nextNotes, legacy } },
+        );
+        await this.col('candidates').updateOne(
+          { id: vcId },
+          { $set: { portalCandidateId: String(existingPortal._id), portalCandidateCode: String(existingPortal.candidateId || '') } },
+        );
+        stats.linked += 1;
+        continue;
+      }
+
+      // Brand new candidate -> upload resume once (SHA-256 deduplicated) and create portal candidate.
+      let resumeFileId: Types.ObjectId | null = null;
+      const uploaderId = await getUploader(orgId);
+      if (fileBuffer && origFilename && uploaderId) {
+        try {
+          const uploaded = await this.filesService.uploadFile(
+            { id: String(uploaderId), orgId: String(orgId) },
+            {
+              buffer: fileBuffer,
+              originalname: origFilename,
+              mimetype: String(rf?.content_type || rf?.mime_type || (origFilename.toLowerCase().endsWith('.docx')
+                ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                : origFilename.toLowerCase().endsWith('.doc')
+                  ? 'application/msword'
+                  : 'application/pdf')),
+              size: fileBuffer.length,
+            },
+          );
+          if (uploaded?.id && Types.ObjectId.isValid(String(uploaded.id))) {
+            resumeFileId = new Types.ObjectId(String(uploaded.id));
+          }
+        } catch (err) {
+          this.logger.warn(`Could not store vendor resume for ${fullName}: ${(err as Error).message}`);
+        }
+      }
+
+      const candidateId = await this.nextPortalCandidateId(orgId);
+      const skills = this.parseVendorSkills(vc.skills);
+      const expYears = typeof vc.total_experience_years === 'number' && Number.isFinite(vc.total_experience_years)
+        ? Math.max(0, vc.total_experience_years)
+        : 0;
+      const created = await this.candidateModel.create({
+        orgId,
+        candidateId,
+        name: fullName || origFilename?.replace(/\.[^.]+$/, '') || `Vendor Candidate ${vcId}`,
+        email: emailNorm || '',
+        phone: phoneRaw || '',
+        currentCompany: String(vc.current_company || '').trim() || null,
+        qualification: String(vc.education || '').trim() || null,
+        totalExperienceYears: expYears,
+        relevantExperienceYears: expYears,
+        currentLocation: String(vc.location || '').trim() || null,
+        skills,
+        resumeFileId,
+        resumeFileName: origFilename || null,
+        sourcedByRecruiterId: uploaderId || undefined,
+        status: 'Parsed',
+        notes: `Auto-imported from Vendor Reply (${vendorName}, ${noteTag}).`,
+        legacy: {
+          sourcePlatform: 'VENDOR_REPLY',
+          vendorRefs: [refEntry],
+          importedAt: new Date().toISOString(),
+        },
+        deletedAt: null,
+      });
+
+      await this.col('candidates').updateOne(
+        { id: vcId },
+        { $set: { portalCandidateId: String(created._id), portalCandidateCode: String(created.candidateId || candidateId) } },
+      );
+      stats.created += 1;
+    }
+
+    if (stats.created > 0 || stats.linked > 0) {
+      this.logger.log(
+        `Vendor-to-repo sync: checked=${stats.checked}, created=${stats.created}, linked=${stats.linked}, alreadySynced=${stats.alreadySynced}, skipped=${stats.skipped}`,
+      );
+    }
+    return stats;
   }
 
   async listReviewCandidates(reqKey: string, user: any) {

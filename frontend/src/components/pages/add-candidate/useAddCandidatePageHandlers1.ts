@@ -236,7 +236,7 @@ export function useAddCandidatePageHandlers1(s: AddCandidateVmState) {
     }
   }
 
-  const handleSaveDraftForLater = () => {
+  const handleSaveDraftForLater = async () => {
     const hasCandidateProfile = [
       candidateName,
       email,
@@ -255,44 +255,48 @@ export function useAddCandidatePageHandlers1(s: AddCandidateVmState) {
     }
 
     const draftTitle = candidateName || candidateId || 'Draft Candidate Profile'
-    saveDraftItem({
-      type: 'candidate',
-      title: draftTitle,
-      subtitle: `${technologies || 'Technology'} • ${totalExperience || 'Exp'} • Current: ${currentCompany || 'Not specified'} (${currentCtc || 'CTC'})`,
-      createdBy: getSessionUser()?.name || '',
-      status: 'Saved for Later',
-      data: {
-        candidateId,
-        submissionDate,
-        candidateName,
-        currentCompany,
-        contactNumber,
-        email,
-        linkedInUrl,
-        qualification,
-        skills,
-        technologies,
-        totalExperience,
-        relevantExperience,
-        currentCtc,
-        expectedCtc,
-        noticePeriod,
-        currentLocation,
-        preferredLocation,
-        interviewAvailability,
-        offerInHand,
-        reasonForChange,
-        notes,
-        parsedFileName,
-        resumeFileId,
-      },
-    })
+    try {
+      await saveDraftItem({
+        type: 'candidate',
+        title: draftTitle,
+        subtitle: `${technologies || 'Technology'} • ${totalExperience || 'Exp'} • Current: ${currentCompany || 'Not specified'} (${currentCtc || 'CTC'})`,
+        createdBy: getSessionUser()?.name || '',
+        status: 'Saved for Later',
+        data: {
+          candidateId,
+          submissionDate,
+          candidateName,
+          currentCompany,
+          contactNumber,
+          email,
+          linkedInUrl,
+          qualification,
+          skills,
+          technologies,
+          totalExperience,
+          relevantExperience,
+          currentCtc,
+          expectedCtc,
+          noticePeriod,
+          currentLocation,
+          preferredLocation,
+          interviewAvailability,
+          offerInHand,
+          reasonForChange,
+          notes,
+          parsedFileName,
+          resumeFileId,
+        },
+      })
 
-    setDraftsList(getSavedDrafts())
-    setShowSaveDraftToast(true)
-    setTimeout(() => setShowSaveDraftToast(false), 3500)
-    // Open the Saved for Later page so the recruiter can see the stored draft.
-    setImportMode('drafts')
+      setDraftsList(getSavedDrafts())
+      setShowSaveDraftToast(true)
+      setTimeout(() => setShowSaveDraftToast(false), 3500)
+      // Open the Saved for Later page so the recruiter can see the stored draft.
+      setImportMode('drafts')
+    } catch (err) {
+      showError(apiErrorMessage(err) || 'Failed to save draft')
+    }
   }
   return {
     handleParseResume, handleSelectResumeFile, handleSubmit, handleSaveDraftForLater, applyParsedToForm, showError

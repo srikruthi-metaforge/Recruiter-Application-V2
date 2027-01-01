@@ -82,7 +82,7 @@ export function MyProfilePage({ role }: MyProfilePageProps) {
       await usersService.updateMe({ password: newPass })
       setNewPass('')
       setConfirmPass('')
-      setToastMessage('Account password updated successfully! You can log in using Email OTP or your new password.')
+      setToastMessage('Account password updated successfully! You can now sign in with your new password.')
     } catch (err: any) {
       setPassError(err?.message || 'Failed to update password. Please try again.')
     } finally {
@@ -94,10 +94,16 @@ export function MyProfilePage({ role }: MyProfilePageProps) {
   const roleLabel =
     role === 'superadmin'
       ? 'Super Admin'
+      : role === 'devteam'
+      ? 'Dev Team'
       : role === 'admin'
       ? 'Administrator'
       : role === 'lead'
       ? 'Team Lead'
+      : role === 'recruiter_manager'
+      ? 'Recruiter Manager'
+      : role === 'client'
+      ? 'Client'
       : 'Recruiter'
 
   return (

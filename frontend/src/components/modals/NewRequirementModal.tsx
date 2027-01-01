@@ -170,16 +170,20 @@ export function NewRequirementModal({ isOpen, onClose, onAdd }: NewRequirementMo
             </button>
             <button
               type="button"
-              onClick={() => {
-                saveDraftItem({
-                  type: 'requirement',
-                  title: title || 'Draft Requirement',
-                  subtitle: `Client: ${client || 'Internal'} • Priority: ${priority} • Budget: ${budget}`,
-                  createdBy: getSessionUser()?.name || '',
-                  status: 'Saved for Later',
-                  data: { title, client, priority, openings, budget, dueDate, skillsStr },
-                })
-                onClose()
+              onClick={async () => {
+                try {
+                  await saveDraftItem({
+                    type: 'requirement',
+                    title: title || 'Draft Requirement',
+                    subtitle: `Client: ${client || 'Internal'} • Priority: ${priority} • Budget: ${budget}`,
+                    createdBy: getSessionUser()?.name || '',
+                    status: 'Saved for Later',
+                    data: { title, client, priority, openings, budget, dueDate, skillsStr },
+                  })
+                  onClose()
+                } catch {
+                  // Keep modal open if draft save fails
+                }
               }}
               className="px-4 h-10 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 font-sans cursor-pointer active:scale-98"
             >
