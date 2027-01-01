@@ -334,6 +334,7 @@ export function SentMailsPage({ role }: SentMailsPageProps) {
                 <th className="px-4 py-3">Date & Time</th>
                 <th className="px-4 py-3">Requirement</th>
                 <th className="px-4 py-3">Vendor</th>
+                <th className="px-4 py-3">Sent By</th>
                 {isSuperAdmin && <th className="px-4 py-3">From (Sender)</th>}
                 <th className="px-4 py-3">To</th>
                 <th className="px-4 py-3">Subject</th>
@@ -346,13 +347,13 @@ export function SentMailsPage({ role }: SentMailsPageProps) {
             <tbody className="divide-y divide-slate-100">
               {loading && data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={isSuperAdmin ? 10 : 9} className="px-4 py-12 text-center text-slate-500">
+                  <td colSpan={isSuperAdmin ? 11 : 10} className="px-4 py-12 text-center text-slate-500">
                     Loading sent mails…
                   </td>
                 </tr>
               ) : data.items.length === 0 ? (
                 <tr>
-                  <td colSpan={isSuperAdmin ? 10 : 9} className="px-4 py-12 text-center text-slate-500">
+                  <td colSpan={isSuperAdmin ? 11 : 10} className="px-4 py-12 text-center text-slate-500">
                     No sent mails found.
                   </td>
                 </tr>
@@ -374,6 +375,16 @@ export function SentMailsPage({ role }: SentMailsPageProps) {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-900">
                       {item.company_name}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="text-xs font-semibold text-slate-900">
+                        {item.sent_by_name || (item.sent_by ? item.sent_by.split('@')[0] : '—')}
+                      </div>
+                      {item.sent_by_role && (
+                        <div className="text-[10px] font-medium text-slate-500">
+                          {item.sent_by_role}
+                        </div>
+                      )}
                     </td>
                     {isSuperAdmin && (
                       <td className="max-w-[180px] truncate px-4 py-3 text-xs text-slate-600" title={item.from_email}>

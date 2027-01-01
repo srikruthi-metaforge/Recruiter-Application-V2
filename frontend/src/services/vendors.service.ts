@@ -87,6 +87,8 @@ export interface SentMailRecord {
   vendor_location: string
   from_email: string
   sent_by: string
+  sent_by_name?: string
+  sent_by_role?: string
   to_emails: string[]
   cc_emails: string[]
   bcc_emails: string[]

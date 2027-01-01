@@ -559,13 +559,35 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
       .toArray();
 
     const commIds = allScopedLogs.map((l) => l.id).filter((id) => id != null);
-    const [allVendors, dispatches, allReplies] = await Promise.all([
+    const [allVendors, dispatches, allReplies, allUsers] = await Promise.all([
       this.col('vendors').find({}).sort({ company_name: 1 }).toArray(),
       commIds.length
         ? this.col('vendor_dispatches').find({ comm_log_id: { $in: commIds } }).toArray()
         : Promise.resolve([]),
       this.col('vendor_replies').find({}).toArray(),
+      this.col('users').find({ deletedAt: null }, { projection: { name: 1, email: 1, role: 1 } }).toArray(),
     ]);
+
+    const formatSenderRole = (rawRole?: string): string => {
+      const r = String(rawRole || '').trim().toLowerCase();
+      if (r === 'superadmin') return 'Super Admin';
+      if (r === 'devteam') return 'Dev Team';
+      if (r === 'admin') return 'Admin';
+      if (r === 'lead') return 'Team Lead';
+      if (r === 'recruiter_manager') return 'Recruiter Manager';
+      if (r === 'recruiter') return 'Recruiter';
+      return r ? r.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()) : '';
+    };
+    const userByEmail = new Map<string, { name: string; role: string }>();
+    for (const u of allUsers) {
+      const ue = String(u.email || '').trim().toLowerCase();
+      if (ue) {
+        userByEmail.set(ue, {
+          name: String(u.name || '').trim(),
+          role: formatSenderRole(u.role),
+        });
+      }
+    }
 
     const vendorMap = new Map<number, any>();
     for (const v of allVendors) vendorMap.set(Number(v.id), v);
@@ -637,6 +659,13 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
         (convId && replyByConv.get(convId)) ||
         (reqCode && Number.isFinite(vid) ? replyByReqVendor.get(`${reqCode}|${vid}`) || 0 : 0);
 
+      const fromEmailVal = String(c.from_email || disp?.sent_by || '');
+      const sentByVal = String(c.sent_by || disp?.sent_by || c.from_email || '');
+      const senderUser =
+        userByEmail.get(sentByVal.trim().toLowerCase()) ||
+        userByEmail.get(fromEmailVal.trim().toLowerCase());
+      const fallbackName = sentByVal.includes('@') ? sentByVal.split('@')[0] : sentByVal;
+
       const status = String(c.status || (c.sent_at ? 'SENT' : 'PENDING')).toUpperCase();
       return {
         comm_log_id: Number(c.id),
@@ -647,8 +676,10 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
         vendor_id: Number.isFinite(vid) ? vid : null,
         company_name: vendor?.company_name || 'Vendor',
         vendor_location: vendor?.location || '',
-        from_email: String(c.from_email || disp?.sent_by || ''),
-        sent_by: String(c.sent_by || disp?.sent_by || c.from_email || ''),
+        from_email: fromEmailVal,
+        sent_by: sentByVal,
+        sent_by_name: senderUser?.name || fallbackName || '',
+        sent_by_role: senderUser?.role || '',
         to_emails: parseEmails(c.to_emails_json),
         cc_emails: parseEmails(c.cc_emails_json),
         bcc_emails: parseEmails(c.bcc_emails_json),
@@ -704,6 +735,8 @@ export class VendorsService implements OnModuleInit, OnModuleDestroy {
           item.req_code,
           item.job_title,
           item.company_name,
+          item.sent_by_name,
+          item.sent_by_role,
           item.from_email,
           item.subject,
           ...item.to_emails,
